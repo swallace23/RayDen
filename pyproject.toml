@@ -23,10 +23,9 @@ dependencies = [
     "h5py",
     "diffrax",
     "interpax",
-    "pandas",
-    "scikit-learn",
     "apexpy",
-    "optimistix"
+    "optimistix",
+    "equinox"
 ]
 
 [project.urls]
