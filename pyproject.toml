@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "RayDen"
+version = "0.1.0"
+description = "Pure Python, GPU-accelerated package for space refraction tomography."
+readme = "README.md"
+requires-python = ">=3.10"
+
+authors = [
+    { name = "Sean Wallace" },
+    { name = "Enrique Rojas Villalba" }
+]
+
+license = "MIT"
+
+dependencies = [
+    "numpy",
+    "scipy",
+    "jax",
+    "h5py",
+    "diffrax",
+    "interpax",
+    "pandas",
+    "scikit-learn",
+    "apexpy",
+    "optimistix"
+]
+
+[project.urls]
+Homepage = "https://github.com/swallace23/RayDen"
+Repository = "https://github.com/swallace23/RayDen"
+Issues = "https://github.com/swallace23/RayDen/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
