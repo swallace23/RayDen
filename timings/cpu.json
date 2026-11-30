@@ -1,0 +1,63 @@
+{
+  "backend": "cpu",
+  "device": "cpu",
+  "host": "s01.hpcc.dartmouth.edu",
+  "jax_version": "0.11.0",
+  "mpi_library": "MPICH Version:      4.3.2",
+  "mpi_ranks": 4,
+  "shots_per_batch": 256,
+  "shots_per_rank": 64,
+  "saved_samples": 1000,
+  "frequency_hz": 5000000.0,
+  "launch_altitude_m": 10.0,
+  "duration_s": 0.005,
+  "fixed_step_s": 5e-06,
+  "adaptive_options": {
+    "position_atol": 1e-08,
+    "position_rtol": 1e-08,
+    "wavevector_atol": 1e-08,
+    "wavevector_rtol": 1e-08,
+    "initial_step": 1e-07,
+    "max_step": 1e-06,
+    "max_steps": 12000
+  },
+  "max_endpoint_separation_m": 1081.556505996724,
+  "timings": {
+    "fixed": {
+      "batch_wall_seconds": [
+        0.34243583865463734,
+        0.3451128825545311,
+        0.34414425678551197,
+        0.3427862823009491,
+        0.347075330093503,
+        0.34174591209739447,
+        0.33968060836195946,
+        0.34094212856143713,
+        0.3397924993187189,
+        0.3408808633685112
+      ],
+      "mean_batch_wall_seconds": 0.34245966020971536,
+      "mean_wall_seconds_per_shot": 0.0013377330476942006,
+      "max_accepted_steps": 1000,
+      "max_rejected_steps": 0
+    },
+    "adaptive": {
+      "batch_wall_seconds": [
+        2.541578051634133,
+        2.5531768407672644,
+        2.5615290077403188,
+        2.5561176324263215,
+        2.5388104571029544,
+        2.5420105112716556,
+        2.529262524098158,
+        2.537257825024426,
+        2.529051685705781,
+        2.52586358319968
+      ],
+      "mean_batch_wall_seconds": 2.541465811897069,
+      "mean_wall_seconds_per_shot": 0.009927600827722927,
+      "max_accepted_steps": 5008,
+      "max_rejected_steps": 18
+    }
+  }
+}
