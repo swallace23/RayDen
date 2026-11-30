@@ -21,7 +21,7 @@ export MPLBACKEND=Agg
 if [[ -n ${SLURM_JOB_ID:-} ]]; then
     # Match the Haystack JAX GPU jobs. Override with RAYDEN_GPU_ENV as needed.
     source ~/.bashrc
-    conda activate "${RAYDEN_GPU_ENV:-/dartfs-hpc/scratch/f0071m5/jax-gpu}"
+    conda activate "${RAYDEN_GPU_ENV:-jax-gpu}"
 fi
 
 python -u - "$@" <<'PY'

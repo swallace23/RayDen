@@ -26,7 +26,7 @@ fi
 
 if [[ -n ${SLURM_JOB_ID:-} || -n ${RAYDEN_BENCH_ENV:-} ]]; then
     source ~/.bashrc
-    conda activate "${RAYDEN_BENCH_ENV:-/dartfs-hpc/scratch/f0071m5/jax-gpu}"
+    conda activate "${RAYDEN_BENCH_ENV:-jax-gpu}"
 fi
 
 export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
