@@ -1,7 +1,6 @@
-e = 1.602e-19
-me = 9.109e-31
-eps0 = 8.854e-12
-c = 2.998e8
+e = 1.602_176_634e-19 #electron charge in coulombs
+me = 9.109_383_7139e-31 #electron mass in kg
+eps0 = 8.854_187_8128e-12 #vacuum permitivity in F/m
+c = 299_792_458
 B_E = 30.4/1e6
 R_E = 6371000
-c = 2.998e8

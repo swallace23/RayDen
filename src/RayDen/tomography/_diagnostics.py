@@ -8,28 +8,23 @@ def make_movie_frames(
     *,
     args,
     azimuths,
-    chapman_names,
+    parameter_names,
+    residual,
     density_from_medium,
     elevations,
-    expected_shape,
     fit,
     frequencies,
     frequencies_jax,
     geometry,
     initial_azimuths,
     initial_elevations,
-    initial_medium_jax,
     iterate_history,
-    lat_spacing_km,
     log,
-    lon_spacing_km,
     make_model,
     make_model_from_density,
-    medium_parameter_count,
     observed_azimuths_jax,
     observed_elevations_jax,
     observed_times,
-    position_scales,
     receiver_r,
     split_state,
     tracer,
@@ -63,7 +58,12 @@ def make_movie_frames(
             azimuth,
             args.t_max_ms * 1e-3,
         )
-        return solution.ts, solution.ys[0]
+        positions = solution.ys[0]
+        if args.ray_dim == 2:
+            bearing = receiver_r[:2] / jnp.linalg.norm(receiver_r[:2])
+            positions = jnp.stack((positions[..., 0]*bearing[0],
+                                  positions[..., 0]*bearing[1], positions[..., 1]), axis=-1)
+        return solution.ts, positions
 
     # The model PyTree contains both array parameters and Python callables.
     # filter_jit keeps the callables static while sending only array leaves
@@ -135,73 +135,7 @@ def make_movie_frames(
             for ray_index in range(len(frequencies))
         ])
         misses = arrival_position_values - np.asarray(receiver_r)
-        ray_residual_values = (
-            misses / np.asarray(position_scales)
-        ).ravel()
-        residual_values = [ray_residual_values]
-        if args.regularization_weight > 0.0:
-            if args.chapman:
-                if medium_parameter_count == 3:
-                    medium_scales = np.asarray([
-                        args.chapman_log10_nm_sigma,
-                        args.chapman_hm_sigma_km,
-                        args.chapman_log_h_sigma,
-                    ])
-                else:
-                    medium_scales = np.asarray([
-                        args.chapman_log10_nm_sigma, 0.1, 0.1,
-                        args.chapman_hm_sigma_km, 20.0, 20.0,
-                        args.chapman_log_h_sigma, 0.1, 0.1,
-                    ])
-            else:
-                medium_scales = args.prior_sigma_dex
-            prior_residual_values = (
-                args.regularization_weight
-                * (
-                    np.asarray(frame_medium)
-                    - np.asarray(initial_medium_jax)
-                )
-                / medium_scales
-            )
-            residual_values.append(prior_residual_values)
-        residual_values.extend([
-            (
-                np.asarray(frame_elevation) - initial_elevations
-            ) / args.elevation_prior_sigma_deg,
-            (
-                np.asarray(frame_azimuth) - initial_azimuths
-            ) / args.azimuth_prior_sigma_deg,
-        ])
-        if args.horizontal_gradient_weight > 0.0:
-            frame_log_density = np.asarray(frame_medium).reshape(
-                expected_shape
-            )
-            lon_change_per_100_km = (
-                np.diff(frame_log_density, axis=0)
-                / lon_spacing_km[:, None, None]
-                * 100.0
-            )
-            lat_change_per_100_km = (
-                np.diff(frame_log_density, axis=1)
-                / lat_spacing_km[None, :, None]
-                * 100.0
-            )
-            gradient_scale = (
-                args.horizontal_gradient_sigma_dex_per_100_km
-            )
-            residual_values.extend([
-                (
-                    args.horizontal_gradient_weight
-                    * lon_change_per_100_km.ravel()
-                    / gradient_scale
-                ),
-                (
-                    args.horizontal_gradient_weight
-                    * lat_change_per_100_km.ravel()
-                    / gradient_scale
-                ),
-            ])
-        frame_residual = np.concatenate(residual_values)
+        frame_residual = np.asarray(residual(frame_state_jax, None))
         frame_costs.append(0.5 * np.dot(frame_residual, frame_residual))
         frame_receiver_misses.append(np.linalg.norm(misses, axis=1))
         log(
@@ -231,17 +165,16 @@ def make_movie_frames(
         lon=geometry["lon"],
         lat=geometry["lat"],
         alt_km=geometry["altitude_km"],
-        reconstruction=(
-            "chapman_parameters" if args.chapman else "full_density_grid"
-        ),
+        reconstruction=args.density_mode,
+        medium_parameters=np.stack(frame_medium_parameters),
         **true_ray_data,
     )
-    if args.chapman:
-        frame_output["chapman_parameters"] = np.stack(
+    if args.density_mode == "parameterization":
+        frame_output["parameters"] = np.stack(
             frame_medium_parameters
         )
-        frame_output["chapman_parameter_names"] = np.asarray(
-            chapman_names
+        frame_output["parameter_names"] = np.asarray(
+            parameter_names
         )
 
     return frame_output

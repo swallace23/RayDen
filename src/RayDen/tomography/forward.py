@@ -7,7 +7,7 @@ from ..rt import dispersion as AH
 from ..models.density import tomography_density, trilinear_interpolate
 from ..models.magnetic import B_dip_3d
 from ..models.collisions import coll_3d_exp
-from ._physics import C_M_S, E_CHARGE_C, ELECTRON_MASS_KG, EPSILON_0_F_M
+from ..constants import c, e, me, eps0
 
 
 def make_forward_model(
@@ -30,25 +30,52 @@ def make_forward_model(
     split_state,
     started,
     taper_m,
+    density_func=None,
+    magnetic=None,
+    collision=None,
 ):
     """Build ray or Breit-Tuve predictions and the scaled observation misfit."""
     breit_tuve_prediction = None
     midpoint_lon = midpoint_lat = None
+    bearing = receiver_r[:2] / jnp.maximum(jnp.linalg.norm(receiver_r[:2]), 1.)
+
+    def lift_positions(positions):
+        return jnp.stack((positions[..., 0] * bearing[0],
+                          positions[..., 0] * bearing[1], positions[..., 1]), axis=-1)
+
+    def planar_grid_density(r, density_args):
+        return tomography_density(lift_positions(r), density_args)
+
     def make_model_from_density(density):
+        density_args = (origin, lon, lat, altitude_m, density, taper_m)
+        if args.ray_dim == 2:
+            return at.make_model(planar_grid_density, density_args)
+        if args.background == "NFNC":
+            return at.make_model(tomography_density, density_args)
         return at.make_model(
             tomography_density,
-            (origin, lon, lat, altitude_m, density, taper_m),
-            B_dip_3d,
-            mag_args,
-            coll_3d_exp,
-            coll_args,
+            density_args,
+            mag_func,
+            mag_parameters,
+            coll_func,
+            coll_parameters,
             AH.AHH,
         )
 
+    mag_func = B_dip_3d if magnetic is None else magnetic.func
+    mag_parameters = mag_args if magnetic is None else magnetic.args
+    coll_func = coll_3d_exp if collision is None else collision.func
+    coll_parameters = coll_args if collision is None else collision.args
+
     def make_model(medium_parameters):
-        return make_model_from_density(
-            density_from_medium(medium_parameters)
-        )
+        if args.density_mode == "parameterization":
+            if args.background == "NFNC":
+                return at.make_model(density_func, medium_parameters)
+            return at.make_model(
+                density_func, medium_parameters, mag_func, mag_parameters,
+                coll_func, coll_parameters, AH.AHH,
+            )
+        return make_model_from_density(density_from_medium(medium_parameters))
 
     tracer = None
     if args.breit_tuve:
@@ -63,17 +90,23 @@ def make_forward_model(
             + jnp.deg2rad(geometry["rx_lat"])
         )
         plasma_frequency_factor = jnp.sqrt(
-            E_CHARGE_C**2
+            e**2
             / (
                 4.0
                 * jnp.pi**2
-                * ELECTRON_MASS_KG
-                * EPSILON_0_F_M
+                * me
+                * eps0
             )
         )
         time_scale_s = args.time_scale_us * 1e-6
 
         def midpoint_density_profile(medium_parameters):
+            if args.density_mode == "parameterization":
+                def at_altitude(height):
+                    return density_func(jnp.array([receiver_r[0] / 2,
+                                                   receiver_r[1] / 2, height]),
+                                        medium_parameters)
+                return jax.vmap(at_altitude)(altitude_m)
             density = density_from_medium(medium_parameters)
 
             def at_altitude(query_altitude_m):
@@ -133,7 +166,7 @@ def make_forward_model(
             )
             sin_phi0 = jnp.sin(phi0_from_vertical_rad)
             predicted_time_s = horizontal_distance_m / (
-                C_M_S * jnp.maximum(sin_phi0, 1e-8)
+                c * jnp.maximum(sin_phi0, 1e-8)
             )
             turning_plasma_frequency_hz = (
                 plasma_frequency_hz[crossing_index]
@@ -187,11 +220,11 @@ def make_forward_model(
             ])
     else:
         initial_model = make_model(initial_medium_jax)
-        log("Compiling/warming differentiable 3-D tracer")
+        log(f"Building differentiable {args.ray_dim}-D {args.background} tracer")
         tracer = at.make_tracer(
-            "WFWC", initial_model, 3, args.n_steps, False
+            args.background, initial_model, args.ray_dim, args.n_steps, False
         )
-        log(f"Tracer warmup completed in {time.perf_counter() - started:.1f}s")
+        log(f"Tracer setup completed in {time.perf_counter() - started:.1f}s")
 
         def arrival_position(model, frequency, elevation, azimuth, arrival_time):
             solution = tracer(
@@ -203,6 +236,8 @@ def make_forward_model(
                 args.t_max_ms * 1e-3,
             )
             positions = solution.ys[0]
+            if args.ray_dim == 2:
+                positions = lift_positions(positions)
             return jnp.stack([
                 jnp.interp(arrival_time, solution.ts, positions[:, component])
                 for component in range(3)

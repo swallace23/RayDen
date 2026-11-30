@@ -7,6 +7,10 @@ class TomographyOptions:
 
     save_movie_frames returns frame arrays rather than writing an archive.
     include_true_rays requires a true_density array supplied to the solve.
+    background selects WFWC (magnetic field and collisions) or NFNC
+    (density only) for ray tracing; Breit-Tuve uses neither tracer.
+    density_mode selects "parameterization" (fit density_func parameters) or
+    "grid" (fit log10 density at each reconstruction-grid node).
     """
     n_steps: int = 300
     t_max_ms: float = 5.0
@@ -24,11 +28,11 @@ class TomographyOptions:
     include_true_rays: bool = False
     breit_tuve: bool = False
     time_scale_us: float = 10.0
-    chapman: bool = False
-    chapman_log10_nm_sigma: float = 0.5
-    chapman_hm_sigma_km: float = 50.0
-    chapman_log_h_sigma: float = 0.5
+    density_mode: str = "grid"
     elevation_prior_sigma_deg: float = 5.0
     azimuth_prior_sigma_deg: float = 5.0
     horizontal_gradient_weight: float = 0.0
     horizontal_gradient_sigma_dex_per_100_km: float = 0.1
+    background: str = "WFWC"
+    fit_launch_angles: bool = True
+    ray_dim: int = 3

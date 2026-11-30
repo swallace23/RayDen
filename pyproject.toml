@@ -25,8 +25,13 @@ dependencies = [
     "interpax",
     "apexpy",
     "optimistix",
-    "equinox"
+    "equinox",
+    "matplotlib"
 ]
+
+[project.optional-dependencies]
+plotting = ["matplotlib"]
+iri = ["pyiri","spaceweather"]
 
 [project.urls]
 Homepage = "https://github.com/swallace23/RayDen"
