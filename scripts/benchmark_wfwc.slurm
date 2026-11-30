@@ -13,6 +13,9 @@
 #   sbatch scripts/benchmark_wfwc.slurm cpu --output timings/cpu.json
 #   sbatch --partition=gpuq --gres=gpu:1 --ntasks=1 --cpus-per-task=4 \
 #       scripts/benchmark_wfwc.slurm gpu --output timings/gpu.json
+# To benchmark Jicamarca, prepare the FIRIC profiles in an environment with
+# RayDen's iri extra, then add --workload jicamarca to either submission.
+#   bash scripts/jro_ionogram.slurm --prepare
 # Set RAYDEN_BENCH_ENV to override the Haystack JAX env for either job.
 set -eo pipefail
 cd "${SLURM_SUBMIT_DIR:-$PWD}"
