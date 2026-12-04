@@ -1,0 +1,64 @@
+{
+  "workload": "chapman",
+  "backend": "gpu",
+  "device": "NVIDIA A100 80GB PCIe MIG 3g.40gb",
+  "host": "a01.hpcc.dartmouth.edu",
+  "jax_version": "0.11.0",
+  "mpi_library": null,
+  "mpi_ranks": 1,
+  "shots_per_batch": 1000,
+  "shots_per_rank": 1000,
+  "adaptive_options": {
+    "position_atol": 1e-08,
+    "position_rtol": 1e-08,
+    "wavevector_atol": 1e-08,
+    "wavevector_rtol": 1e-08,
+    "initial_step": 1e-07,
+    "max_step": 1e-06,
+    "max_steps": 12000
+  },
+  "saved_samples": 1000,
+  "frequency_hz": 5000000.0,
+  "launch_altitude_m": 10.0,
+  "duration_s": 0.005,
+  "fixed_step_s": 5e-06,
+  "max_endpoint_separation_m": 1087.3867802061827,
+  "timings": {
+    "fixed": {
+      "batch_wall_seconds": [
+        0.47781393499462865,
+        0.4799619950063061,
+        0.48542833598912694,
+        0.48687271898961626,
+        0.4872922400245443,
+        0.4869872939889319,
+        0.4865134110150393,
+        0.48855615098727867,
+        0.48668101700604893,
+        0.48676058699493296
+      ],
+      "mean_batch_wall_seconds": 0.4852867684996454,
+      "mean_wall_seconds_per_shot": 0.0004852867684996454,
+      "max_accepted_steps": 1000,
+      "max_rejected_steps": 0
+    },
+    "adaptive": {
+      "batch_wall_seconds": [
+        3.0720758520183153,
+        3.0807148230087478,
+        3.0803414700203575,
+        3.070689007989131,
+        3.067066251009237,
+        3.07546361599816,
+        3.0649828640162013,
+        3.0742476350278594,
+        3.07002945500426,
+        3.061293391016079
+      ],
+      "mean_batch_wall_seconds": 3.071690436510835,
+      "mean_wall_seconds_per_shot": 0.003071690436510835,
+      "max_accepted_steps": 5008,
+      "max_rejected_steps": 17
+    }
+  }
+}

@@ -1,0 +1,248 @@
+{
+  "workload": "jicamarca",
+  "backend": "gpu",
+  "device": "NVIDIA A100 80GB PCIe MIG 3g.40gb",
+  "host": "a01.hpcc.dartmouth.edu",
+  "jax_version": "0.11.0",
+  "mpi_library": null,
+  "mpi_ranks": 1,
+  "shots_per_batch": 5000,
+  "shots_per_rank": 5000,
+  "adaptive_options": {
+    "position_atol": 1e-08,
+    "position_rtol": 1e-08,
+    "wavevector_atol": 1e-08,
+    "wavevector_rtol": 1e-08,
+    "initial_step": 1e-07,
+    "max_step": 1e-06,
+    "max_steps": 12000
+  },
+  "firic_params": [
+    [
+      14.533787003407575,
+      15.143077693606541,
+      100.72265119312449,
+      110.0,
+      227.30266543365192,
+      445.150472667577,
+      18.0,
+      56.82566635841298,
+      167.5752363337885
+    ],
+    [
+      0.49177360838423567,
+      9.493265902471567,
+      45.49324778453837,
+      110.0,
+      188.69847734462033,
+      334.852792413201,
+      18.0,
+      47.17461933615508,
+      112.42639620660049
+    ]
+  ],
+  "date": "2015-01-15",
+  "frequency_range_hz": [
+    1000000.0,
+    12000000.0
+  ],
+  "launch_altitude_m": 0.0,
+  "elevation_deg": 90.0,
+  "duration_s": 0.008,
+  "saved_samples": 1,
+  "fixed_step_s": 2e-06,
+  "cases": {
+    "12_LT_O": {
+      "matched_outcomes": 4450,
+      "return_classification_disagreements": 133,
+      "max_ground_return_delay_difference_s": 0.002144970513205446,
+      "max_endpoint_separation_m": 212196.03700522444,
+      "timings": {
+        "fixed": {
+          "batch_wall_seconds": [
+            2.7884914739988744,
+            2.7722858320048545,
+            2.799507268005982,
+            2.787385136994999,
+            2.7852991029794794,
+            2.7866706799832173,
+            2.785977462976007,
+            2.7863522789848503,
+            2.7788392109796405,
+            2.793416771979537
+          ],
+          "mean_batch_wall_seconds": 2.786422521888744,
+          "mean_wall_seconds_per_shot": 0.0005572845043777488,
+          "max_accepted_steps": 4000,
+          "max_rejected_steps": 0,
+          "ground_returns": 3432,
+          "solver_failures": 3
+        },
+        "adaptive": {
+          "batch_wall_seconds": [
+            7.6336572950240225,
+            7.603195070987567,
+            7.634356452996144,
+            7.6368007399723865,
+            7.622867785015842,
+            7.617581811995478,
+            7.626005296013318,
+            7.62899550399743,
+            7.620926449017134,
+            7.613175423000939
+          ],
+          "mean_batch_wall_seconds": 7.623756182802026,
+          "mean_wall_seconds_per_shot": 0.0015247512365604051,
+          "max_accepted_steps": 8035,
+          "max_rejected_steps": 11510,
+          "ground_returns": 3183,
+          "solver_failures": 414
+        }
+      }
+    },
+    "12_LT_X": {
+      "matched_outcomes": 4942,
+      "return_classification_disagreements": 17,
+      "max_ground_return_delay_difference_s": 0.0064972285589456865,
+      "max_endpoint_separation_m": 65533.97891855065,
+      "timings": {
+        "fixed": {
+          "batch_wall_seconds": [
+            2.6987113340001088,
+            2.710216520994436,
+            2.7117356010130607,
+            2.705181705998257,
+            2.7170796360005625,
+            2.710842968983343,
+            2.709511980006937,
+            2.6967211549927015,
+            2.709161759004928,
+            2.708518886996899
+          ],
+          "mean_batch_wall_seconds": 2.7077681547991235,
+          "mean_wall_seconds_per_shot": 0.0005415536309598247,
+          "max_accepted_steps": 4000,
+          "max_rejected_steps": 0,
+          "ground_returns": 4335,
+          "solver_failures": 3
+        },
+        "adaptive": {
+          "batch_wall_seconds": [
+            7.616615008999361,
+            7.611249364010291,
+            7.615124017989729,
+            7.613587030005874,
+            7.61523604899412,
+            7.632893375004642,
+            7.624860962998355,
+            7.6244576220051385,
+            7.6160065210133325,
+            7.628863719000947
+          ],
+          "mean_batch_wall_seconds": 7.619889367002179,
+          "mean_wall_seconds_per_shot": 0.0015239778734004357,
+          "max_accepted_steps": 11962,
+          "max_rejected_steps": 11112,
+          "ground_returns": 4346,
+          "solver_failures": 39
+        }
+      }
+    },
+    "00_LT_O": {
+      "matched_outcomes": 4606,
+      "return_classification_disagreements": 54,
+      "max_ground_return_delay_difference_s": 0.0016214252301117323,
+      "max_endpoint_separation_m": 63470.723336878465,
+      "timings": {
+        "fixed": {
+          "batch_wall_seconds": [
+            2.79205514700152,
+            2.791072655003518,
+            2.7907512889942154,
+            2.7900297989835963,
+            2.7937350239953957,
+            2.789950720005436,
+            2.7798829910170753,
+            2.788858410989633,
+            2.7891462029947434,
+            2.788858561019879
+          ],
+          "mean_batch_wall_seconds": 2.7894340800005013,
+          "mean_wall_seconds_per_shot": 0.0005578868160001002,
+          "max_accepted_steps": 4000,
+          "max_rejected_steps": 0,
+          "ground_returns": 2070,
+          "solver_failures": 4
+        },
+        "adaptive": {
+          "batch_wall_seconds": [
+            7.3953746229817625,
+            7.405434717977187,
+            7.403261484025279,
+            7.421160108991899,
+            7.4054270290071145,
+            7.418846086016856,
+            7.443084644997725,
+            7.416335320012877,
+            7.41139834097703,
+            7.403277747012908
+          ],
+          "mean_batch_wall_seconds": 7.4123600102000635,
+          "mean_wall_seconds_per_shot": 0.0014824720020400128,
+          "max_accepted_steps": 8024,
+          "max_rejected_steps": 11152,
+          "ground_returns": 1814,
+          "solver_failures": 337
+        }
+      }
+    },
+    "00_LT_X": {
+      "matched_outcomes": 4977,
+      "return_classification_disagreements": 1,
+      "max_ground_return_delay_difference_s": 0.00015523345004337177,
+      "max_endpoint_separation_m": 139479.5366543284,
+      "timings": {
+        "fixed": {
+          "batch_wall_seconds": [
+            2.875233609986026,
+            2.878262159996666,
+            2.8668813050026074,
+            2.8733668309869245,
+            2.8730927750002593,
+            2.868725630978588,
+            2.881213313987246,
+            2.8734495370008517,
+            2.8738117500033695,
+            2.8742801030166447
+          ],
+          "mean_batch_wall_seconds": 2.8738317015959183,
+          "mean_wall_seconds_per_shot": 0.0005747663403191836,
+          "max_accepted_steps": 4000,
+          "max_rejected_steps": 0,
+          "ground_returns": 2886,
+          "solver_failures": 2
+        },
+        "adaptive": {
+          "batch_wall_seconds": [
+            7.485164711979451,
+            7.484301004005829,
+            7.47668053599773,
+            7.471620191994589,
+            7.475261461979244,
+            7.476683391985716,
+            7.467490902985446,
+            7.487624789006077,
+            7.4797331010049675,
+            7.466476070025237
+          ],
+          "mean_batch_wall_seconds": 7.477103616096429,
+          "mean_wall_seconds_per_shot": 0.0014954207232192858,
+          "max_accepted_steps": 8019,
+          "max_rejected_steps": 10429,
+          "ground_returns": 2880,
+          "solver_failures": 22
+        }
+      }
+    }
+  }
+}
