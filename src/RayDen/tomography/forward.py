@@ -60,6 +60,7 @@ def make_forward_model(
             coll_func,
             coll_parameters,
             AH.AHH,
+            mode=args.wfwc_mode,
         )
 
     mag_func = B_dip_3d if magnetic is None else magnetic.func
@@ -74,6 +75,7 @@ def make_forward_model(
             return at.make_model(
                 density_func, medium_parameters, mag_func, mag_parameters,
                 coll_func, coll_parameters, AH.AHH,
+                mode=args.wfwc_mode,
             )
         return make_model_from_density(density_from_medium(medium_parameters))
 
@@ -222,7 +224,8 @@ def make_forward_model(
         initial_model = make_model(initial_medium_jax)
         log(f"Building differentiable {args.ray_dim}-D {args.background} tracer")
         tracer = at.make_tracer(
-            args.background, initial_model, args.ray_dim, args.n_steps, False
+            args.background, initial_model, args.ray_dim, args.n_steps, False,
+            track_polarization=False,
         )
         log(f"Tracer setup completed in {time.perf_counter() - started:.1f}s")
 

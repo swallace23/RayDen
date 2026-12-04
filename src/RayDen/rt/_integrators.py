@@ -25,11 +25,6 @@ def _wfwc_hamiltonian(r, k, w, funcs, args, hamiltonian=AHH):
     )
 
 
-def _print_mode_warning(warning, t, z, zt):
-    if warning:
-        print(f"Warning: Z == Zt at X=1 crossing (t={t}, Z={z}, Zt={zt}); keeping current mode.")
-
-
 class _MagnetoionicMode:
     """Track the branch in Diffrax solver state, which rolls back on rejection."""
 
@@ -57,11 +52,6 @@ class _MagnetoionicMode:
             mode_changed = crossing & (z > zt)
             warning = crossing & (z == zt)
 
-            if self.warn_on_trial:
-                def emit_warning(_):
-                    debug.callback(_print_mode_warning, warning, t1, z, zt)
-
-                lax.cond(warning, emit_warning, lambda _: None, operand=None)
         changed = mode_changed | (_uses_booker_quartic(old_x) != _uses_booker_quartic(new_x))
         mode = mode ^ mode_changed
         index = index + 1
@@ -79,18 +69,24 @@ class _MagnetoionicMode:
 class _ModeSwitchingTsit5(_MagnetoionicMode, Tsit5):
     history_size: int = 1002
     mode_switching: bool = True
-    warn_on_trial = True
 
 
 class _ModeSwitchingCashKarp(_MagnetoionicMode, CashKarp):
     history_size: int = 1002
     mode_switching: bool = True
-    warn_on_trial = False
 
 
 def _print_accepted_warnings(count):
     if count:
         print(f"Warning: Z == Zt at {count} accepted X=1 crossing(s); keeping current mode.")
+
+
+def _report_mode_warnings(count):
+    """Report a completed trace's warnings together, outside the solver loop."""
+    def emit_warnings(_):
+        debug.callback(_print_accepted_warnings, count)
+
+    lax.cond(count > 0, emit_warnings, lambda _: None, operand=None)
 
 
 @filter_jit
@@ -152,24 +148,19 @@ def _AHWFWC_tracer_jit(
             lambda: _wfwc_hamiltonian(r, k, w, funcs, (*parameters[:3], "O"), H_func),
         )
 
-    dHdr = grad(mode_hamiltonian,0)
+    hamiltonian_gradient = grad(mode_hamiltonian, (0, 1, 2))
 
-    dHdk = grad(mode_hamiltonian,1)
-
-    dHdw = grad(mode_hamiltonian,2)
-
-    def vector_field(t,y,args):
-
-        r,k = y
+    def vector_field(t, y, args):
+        r, k = y
 
         w, funcs, func_args = args[:3]
         mode = args[3] if len(args) == 4 else jnp.asarray(func_args[3] == "X")
 
-        drdt = -dHdk(r,k,w,funcs,func_args,mode)/dHdw(r,k,w,funcs,func_args,mode)
+        dHdr, dHdk, dHdw = hamiltonian_gradient(r, k, w, funcs, func_args, mode)
+        drdt = -dHdk / dHdw
+        dkdt = dHdr / dHdw
 
-        dkdt = dHdr(r,k,w,funcs,func_args,mode)/dHdw(r,k,w,funcs,func_args,mode)
-
-        return drdt,dkdt
+        return drdt, dkdt
 
     def hit_ground(t,y,args,**kwargs):
 
@@ -274,11 +265,6 @@ def _AHWFWC_tracer_jit(
     indices = jnp.clip(jnp.searchsorted(times, sol.ts, side="right") - 1, 0, len(times) - 1)
     sample_modes = modes[indices]
     warning_count = jnp.sum(jnp.isfinite(warnings))
-    if adaptive is not None and mode_switching:
-        def emit_warnings(_):
-            debug.callback(_print_accepted_warnings, warning_count)
-
-        lax.cond(warning_count > 0, emit_warnings, lambda _: None, operand=None)
     sol.stats.update(
         mode_is_x=sample_modes,
         final_mode_is_x=final_mode,
@@ -296,6 +282,8 @@ def _AHWFWC_tracer_jit(
         values = vmap(sample_polarization)(*sol.ys, sample_modes)
         values = jnp.where(jnp.isfinite(sol.ts), values, jnp.nan + 1j*jnp.nan)
         sol = tree_at(lambda solution: solution.ys, sol, (*sol.ys, values))
+    if mode_switching:
+        _report_mode_warnings(warning_count)
     return sol
 
 @partial(jit, static_argnames=("dens_func", "N_steps", "use_event", "dim", "save_trajectory", "adaptive"))

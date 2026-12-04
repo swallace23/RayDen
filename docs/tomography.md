@@ -276,3 +276,80 @@ to the straight-line east/north bearing, and disables azimuth corrections.
 The plot automatically lifts [x, altitude] trajectories into that bearing.
 Use `use_event=False` to retain fixed sampling and interpolate the landing.
 Planar tracing uses NFNC. WFWC requires the full 3-D magnetic geometry.
+
+## Vertical WFWC tomography
+
+Generate synthetic observations and submit an inversion from the RayDen
+checkout. The transmitter and receiver share horizontal coordinates. Rays
+launch at 10 m with elevation fixed at 90° and initial propagation mode O by
+default. The generator accepts `--mode X` to start in X mode.
+The generator saves only frequencies with a ground return, together with the
+model and trace settings, in a NumPy archive. The worker reuses those settings
+and fits the profile parameters using the existing weighted receiver-position
+residual at the observed arrival times and the parameter prior. The inversion
+evaluates the profile directly during ray tracing.
+
+```bash
+python scripts/generate_vertical_observations.py \
+    --model chapman --truth 1e11 250000 40000 \
+    --frequencies-mhz 1 1.4 1.8 2.1 --n-steps 1600 \
+    --output runs/chapman-observations.npz
+
+sbatch scripts/vertical_tomography.slurm \
+    --observations runs/chapman-observations.npz \
+    --initial 9.99e10 249900 40010 \
+    --output runs/chapman-fit.npz
+```
+
+Use `--truth-file truth.npy` and `--initial-file initial.npy` to supply 1-D
+NumPy parameter vectors from files. With `--model firic`, the vector order is
+`[cE, cF1, cF2, hmE, hmF1, hmF2, gamma_m_E, gamma_m_F1, gamma_m_F2]`.
+FIRIC uses MHz² for the three coefficients and km for heights and widths.
+Chapman uses m⁻³ for peak density and meters for the two heights. Pick
+frequencies that probe the layers you intend to recover.
+
+The worker can also run directly with `python scripts/vertical_tomography.py`
+and the same arguments. The Slurm job activates the CUDA JAX Conda environment
+`jax-gpu` by default. Set `RAYDEN_GPU_ENV` to override it. The result archive
+includes `parameters`, `parameter_names`, `receiver_miss_m`, and
+`optimizer_result`. A solve that reaches its iteration limit still saves
+the final iterate and status. Use `--regularization-weight 0` to fit without
+the parameter prior, or `--max-steps` to change the iteration limit.
+
+Python callers can pass parameter arrays directly to
+`RayDen.tomography.vertical_observations` and
+`RayDen.tomography.solve_vertical_tomography`.
+
+### GPU shot-count benchmark
+
+Submit the vertical Chapman sweep from the RayDen checkout.
+
+```bash
+sbatch scripts/benchmark_vertical_chapman.slurm
+```
+
+The array runs 100, 200, 500, 1,000, 2,000, 5,000, 10,000, and 50,000
+frequencies per starting mode, with up to two tasks running concurrently.
+Each task uses one GPU. Tasks 0–7 start in O mode and tasks 8–15 start in X mode.
+Use `sbatch --array=0,8 scripts/benchmark_vertical_chapman.slurm` to try the
+100-shot case for both modes. The frequencies include both endpoints and are
+evenly spaced from 1 to 12 MHz. WFWC mode switching is enabled.
+
+The truth Chapman parameters are `[4e12, 250000, 40000]` in SI units. Both
+generation and fitting use the standard vertical dipole scaled to one quarter
+of its field strength, giving 15.2 µT at ground level. This puts the ground
+electron gyrofrequency below 1 MHz. The lower of the two collisionless
+parallel-propagation cutoff estimates at the density peak exceeds 17.7 MHz
+for both the truth and the initial guess. Each task also checks that every
+requested frequency produces a ground return before starting the fit. An
+incomplete return set leaves a failed timing report and the available echoes.
+
+Results are written under `timings/vertical_chapman/<array-job-id>/`, one
+directory per mode and shot count. Each completed task writes
+`observations.npz`, `fit.npz`, and `timing.json`. The report gives observation
+generation time, inversion time, per-iteration optimizer times, and time per shot
+for optimizer iterations after the first. First-iteration and overall timings
+include compilation. The report also saves the active stage before each major
+operation, so the Slurm log can be paired with the report if the job is killed
+during a capacity test. The default optimizer limit is five iterations.
+Override it with `--max-steps`; use `--output-dir` for a custom results path.

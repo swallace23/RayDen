@@ -36,3 +36,4 @@ class TomographyOptions:
     background: str = "WFWC"
     fit_launch_angles: bool = True
     ray_dim: int = 3
+    wfwc_mode: str = "O"

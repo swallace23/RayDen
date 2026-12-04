@@ -32,7 +32,8 @@ def tracer(funcs, func_args,f,H_func=AH.AHH, h0=10.0,theta_deg=30.0,phi_deg=None
     t_eval (int): number of time steps to save to output.
     use_event (bool): If True, stop evaluation when the ray hits z = 0.
     mode_switching (bool): allow WFWC O/X switches at strict X=1 crossings if Z>Zt.
-    Z<Zt keeps the mode; equality keeps the mode and prints/saves a warning.
+    Z<Zt keeps the mode; equality keeps the mode and records the crossing time.
+    Warnings are summarized after the trace.
     Set False to propagate the initial mode throughout the trace.
     Ground reflection not currently supported.
     initial_position, initial_wavevector: optional paired vectors of shape (dim,).

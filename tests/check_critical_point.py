@@ -111,6 +111,26 @@ assert switch_count >= 4
 assert bool(repeated.stats['final_mode_is_x']) == bool(switch_count % 2)
 print('Repeated crossings retain and toggle the current mode correctly.')
 
+warning_trace = make_wfwc_tracer(
+    parameterization(oscillating_density, None), parameterization(constant, parallel),
+    parameterization(constant, jnp.asarray(0.)), N_steps=64, use_event=False,
+    hamiltonian=vacuum, track_polarization=False,
+)
+
+def trace_from_altitude(altitude):
+    return warning_trace(f, T=3e-6, initial_position=jnp.array([0., 0., altitude]),
+                         initial_wavevector=jnp.array([0., 0., w/c]))
+
+output = io.StringIO()
+with contextlib.redirect_stdout(output):
+    batch = jax.block_until_ready(jax.jit(jax.vmap(trace_from_altitude))(jnp.array([10., 20.])))
+    jax.effects_barrier()
+warning_counts = np.asarray(batch.stats['mode_warning_count'])
+assert np.all(warning_counts > 1)
+np.testing.assert_array_equal(np.isfinite(batch.stats['mode_warning_times']).sum(axis=1), warning_counts)
+assert output.getvalue().count('Warning:') == len(warning_counts)
+print('Batched traces save every warning time and print one summary per ray.')
+
 def endpoint(collision_rate):
     return trace_for('O', angled, collision_rate)(
         f, T=3e-6, initial_position=jnp.array([0., 0., 10.]),

@@ -119,6 +119,8 @@ def solve_tomography(
     args = options if options is not None else TomographyOptions()
     if args.background not in ("WFWC", "NFNC"):
         raise ValueError("background must be 'WFWC' or 'NFNC'")
+    if args.wfwc_mode not in ("O", "X"):
+        raise ValueError("wfwc_mode must be 'O' or 'X'")
     if args.ray_dim not in (2, 3):
         raise ValueError("ray_dim must be 2 or 3")
     if args.background == "WFWC" and args.ray_dim != 3 and not args.breit_tuve:
@@ -337,6 +339,7 @@ def solve_tomography(
     solve_started = time.perf_counter()
     last_step_finished = solve_started
     trial_metrics = {}
+    optimizer_step_wall_seconds = []
 
     def report_step(step, cost, step_size):
         trial_metrics.update(step=int(step) + 1, cost=float(cost), size=float(step_size))
@@ -344,6 +347,7 @@ def solve_tomography(
     def report_convergence(accepted, y_ratio, f_ratio, converged):
         nonlocal last_step_finished
         now = time.perf_counter()
+        optimizer_step_wall_seconds.append(now - last_step_finished)
         checks = (
             f"state_ratio={float(y_ratio):.6g}, residual_ratio={float(f_ratio):.6g} "
             f"(both < 1), converged={bool(converged)}"
@@ -353,7 +357,7 @@ def solve_tomography(
             f"Optimistix LM step {trial_metrics['step']}/{args.max_steps}: "
             f"trial_cost={trial_metrics['cost']:.6g}, step_size={trial_metrics['size']:.6g}, "
             f"accepted={bool(accepted)}, {checks}, "
-            f"step_time={now - last_step_finished:.3f}s"
+            f"step_time={optimizer_step_wall_seconds[-1]:.3f}s"
         )
         last_step_finished = time.perf_counter()
 
@@ -400,10 +404,11 @@ def solve_tomography(
     jax.block_until_ready(fit.value)
     if args.save_movie_frames or logger is not None:
         jax.effects_barrier()
+    optimizer_wall_seconds = time.perf_counter() - solve_started
     log(
         f"Optimistix LM finished: result={fit.result}, "
         f"steps={int(fit.stats['num_steps'])}, "
-        f"elapsed={time.perf_counter() - solve_started:.1f}s"
+        f"elapsed={optimizer_wall_seconds:.1f}s"
     )
     fitted_medium_jax, fitted_elevations_jax, fitted_azimuths_jax = (
         split_state(fit.value)
@@ -482,6 +487,8 @@ def solve_tomography(
         receiver_miss_m=receiver_miss_m,
         final_residual=final_residual,
         final_cost=0.5 * np.dot(final_residual, final_residual),
+        optimizer_wall_seconds=optimizer_wall_seconds,
+        optimizer_step_wall_seconds=np.asarray(optimizer_step_wall_seconds),
         optimizer_result=str(fit.result),
         optimizer_stats=str(fit.stats),
         reconstruction=args.density_mode,
