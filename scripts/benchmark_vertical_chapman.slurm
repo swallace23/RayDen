@@ -19,5 +19,6 @@ mode="${modes[task_index / ${#shot_counts[@]}]}"
 source ~/.bashrc
 conda activate "${RAYDEN_GPU_ENV:-jax-gpu}"
 export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
-export JAX_PLATFORMS=cuda
+# Keep CUDA as the default and enable CPU for JAX host callbacks.
+export JAX_PLATFORMS=cuda,cpu
 exec python -u scripts/benchmark_vertical_chapman.py --shots "$shots" --mode "$mode" "$@"

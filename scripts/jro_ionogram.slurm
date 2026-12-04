@@ -37,7 +37,8 @@ args = parser.parse_args()
 if args.nfreq < 2:
     parser.error("--nfreq must be at least 2")
 
-os.environ["JAX_PLATFORMS"] = "cpu" if args.prepare else "cuda"
+# Keep CUDA as the tracing default and enable CPU for JAX host callbacks.
+os.environ["JAX_PLATFORMS"] = "cpu" if args.prepare else "cuda,cpu"
 
 import jax
 import jax.numpy as jnp

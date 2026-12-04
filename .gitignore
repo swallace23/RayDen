@@ -19,3 +19,4 @@ dist/
 *.out
 *.err
 *.log
+*.png

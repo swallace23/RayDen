@@ -11,5 +11,6 @@ cd "${SLURM_SUBMIT_DIR:-$PWD}"
 source ~/.bashrc
 conda activate "${RAYDEN_GPU_ENV:-jax-gpu}"
 export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
-export JAX_PLATFORMS=cuda
+# Keep CUDA as the default and enable CPU for JAX host callbacks.
+export JAX_PLATFORMS=cuda,cpu
 exec python -u scripts/vertical_tomography.py "$@"
