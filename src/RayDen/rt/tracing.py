@@ -24,7 +24,7 @@ def tracer(funcs, func_args,f,H_func=AH.AHH, h0=10.0,theta_deg=30.0,phi_deg=None
     entries are passed into the N, B, and nu functions respectively.
     f (float): wave transmit frequency in Hz
     H_func (callable): custom Hamiltonian for ray tracing. The default uses
-    BQH for 0.1<X<=0.9 and AHH outside that range.
+    BQH above X=0.1 for magnetized rays, with AHH above X=0.9 near parallel.
     h0 (float): ray launch altitude in meters. Must be non-zero if use_event=True
     theta_deg (float): ray launch elevation angle in degrees.
     phi_deg (float): ray launch azimuthal angle in degrees.
@@ -207,8 +207,8 @@ def make_wfwc_tracer(density, magnetic, collision, *, dim=3, N_steps=1000,
     mode is passed as the fourth Hamiltonian argument tuple entry (default "O").
     Set mode_switching=False to keep that initial mode throughout the trace.
     Pass adaptive=CashKarpOptions() to use Fontell adaptive stepping.
-    The default Hamiltonian selects BQH for 0.1<X<=0.9 and AHH outside that
-    range without stopping the ray. A custom Hamiltonian overrides this selection.
+    The default selects BQH above X=0.1 for magnetized rays and keeps AHH
+    above X=0.9 near parallel. A custom Hamiltonian overrides this selection.
     track_polarization defaults to True and adds polarization at each saved
     sample as solution.ys[2]. Set False to return only positions and wavevectors.
     find_launch_solutions automatically uses a terminal receiver-crossing

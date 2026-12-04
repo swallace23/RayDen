@@ -52,11 +52,16 @@ an initial step of `1e-7` s, and a maximum step of `1e-6` s. With adaptive
 stepping, `N_steps` sets the number of regularly spaced output samples.
 `CashKarpOptions.max_steps` limits internal trial steps, including rejected
 steps. The solution reports accepted and rejected step counts in `stats`.
-With automatic mode switching enabled, the branch changes at accepted step
-endpoints that meet the existing crossing criterion.
-The default WFWC Hamiltonian uses Booker quartic in \(0.1<X\leq0.9\)
-and Appleton–Hartree outside that range. This keeps the default tracer on
-Appleton–Hartree near \(X=1\), where Booker quartic can become ill-conditioned.
+Adaptive mode switching locates bracketed \(X=1\) crossings within the
+step. Fixed-step mode switching applies its crossing decision at the step
+endpoint.
+The default WFWC Hamiltonian uses Booker quartic above \(X=0.1\) when
+\(|\mathbf Y|\geq 10^{-3}\). For nearly parallel rays, it switches back to
+Appleton–Hartree above \(X=0.9\). The parallel guard uses the transverse
+refractive index \(c|\mathbf k\times\hat{\mathbf B}|/\omega\), with a threshold
+of \(10^{-3}\), so it stays well defined as the ray turns and \(|\mathbf k|\)
+shrinks. These thresholds are numerical safeguards. For oblique rays in a
+magnetized plasma, Booker quartic can follow the sharp turn near \(X=1\).
 
 ## Discrete and mixed backgrounds
 
