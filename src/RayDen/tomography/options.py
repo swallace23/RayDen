@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from ..rt import CashKarpOptions
+
 
 @dataclass(frozen=True)
 class TomographyOptions:
@@ -11,6 +13,7 @@ class TomographyOptions:
     (density only) for ray tracing; Breit-Tuve uses neither tracer.
     density_mode selects "parameterization" (fit density_func parameters) or
     "grid" (fit log10 density at each reconstruction-grid node).
+    adaptive supplies CashKarpOptions for adaptive integration.
     """
     n_steps: int = 300
     t_max_ms: float = 5.0
@@ -37,3 +40,4 @@ class TomographyOptions:
     fit_launch_angles: bool = True
     ray_dim: int = 3
     wfwc_mode: str = "O"
+    adaptive: CashKarpOptions | None = None

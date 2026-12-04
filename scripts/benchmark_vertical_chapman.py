@@ -1,6 +1,7 @@
 """Benchmark one shot count and launch mode of a vertical Chapman inversion."""
 
 import argparse
+from dataclasses import asdict, replace
 import json
 import math
 import os
@@ -11,7 +12,7 @@ import jax
 import numpy as np
 
 from RayDen.constants import B_E, R_E, e, eps0, me
-from RayDen.tomography.vertical import vertical_observations
+from RayDen.tomography.vertical import VERTICAL_ADAPTIVE, vertical_observations
 from vertical_tomography import fit_observations
 
 
@@ -36,7 +37,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--shots", type=int, required=True)
     parser.add_argument("--mode", choices=("O", "X"), required=True)
-    parser.add_argument("--n-steps", type=int, default=4000)
+    parser.add_argument("--n-steps", type=int, default=4000, help="Saved trajectory samples per ray")
+    parser.add_argument("--max-ray-trials", type=int, default=VERTICAL_ADAPTIVE.max_steps)
     parser.add_argument("--t-max-ms", type=float, default=8.)
     parser.add_argument("--max-steps", type=int, default=5, help="Optimizer iteration limit")
     parser.add_argument("--generation-batch-size", type=int, default=32)
@@ -46,6 +48,9 @@ def main():
     args = parser.parse_args()
     if min(args.shots, args.n_steps) < 2 or min(args.max_steps, args.generation_batch_size) < 1:
         parser.error("shots and n-steps must be at least 2; max-steps and generation-batch-size must be positive")
+    if args.max_ray_trials < 1:
+        parser.error("max-ray-trials must be positive")
+    adaptive = replace(VERTICAL_ADAPTIVE, max_steps=args.max_ray_trials)
 
     output = args.output_dir / f"{args.mode.lower()}-{args.shots}"
     output.mkdir(parents=True, exist_ok=True)
@@ -65,7 +70,9 @@ def main():
         "dipole_scale": DIPOLE_SCALE,
         "truth_reference_cutoff_mhz": cutoff_reference_mhz(TRUTH),
         "initial_reference_cutoff_mhz": cutoff_reference_mhz(INITIAL),
-        "trace_steps": args.n_steps,
+        "saved_samples": args.n_steps,
+        "integrator": "adaptive Cash–Karp",
+        "adaptive_options": asdict(adaptive),
         "trace_duration_ms": args.t_max_ms,
         "optimizer_iteration_limit": args.max_steps,
         "generation_batch_size": args.generation_batch_size,
@@ -101,6 +108,7 @@ def main():
         observations = vertical_observations(
             "chapman", TRUTH, frequencies, n_steps=args.n_steps, t_max_ms=args.t_max_ms,
             mode=args.mode, dipole_scale=DIPOLE_SCALE, batch_size=args.generation_batch_size,
+            adaptive=adaptive,
         )
         timings["observation_generation_including_compilation"] = time.perf_counter() - stage_started
         report["ground_returns"] = len(observations["arrival_time_s"])

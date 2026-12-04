@@ -225,7 +225,7 @@ def make_forward_model(
         log(f"Building differentiable {args.ray_dim}-D {args.background} tracer")
         tracer = at.make_tracer(
             args.background, initial_model, args.ray_dim, args.n_steps, False,
-            track_polarization=False,
+            track_polarization=False, adaptive=args.adaptive,
         )
         log(f"Tracer setup completed in {time.perf_counter() - started:.1f}s")
 

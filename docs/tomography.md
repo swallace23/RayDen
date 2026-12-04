@@ -289,6 +289,11 @@ and fits the profile parameters using the existing weighted receiver-position
 residual at the observed arrival times and the parameter prior. The inversion
 evaluates the profile directly during ray tracing.
 
+New vertical runs use adaptive Cash–Karp for generation and inversion. The
+observation archive carries the controller options so the worker can reproduce
+them. Older archives without controller metadata use their original fixed-step
+Tsit5 settings. Regenerate those observations for an adaptive run.
+
 ```bash
 python scripts/generate_vertical_observations.py \
     --model chapman --truth 1e11 250000 40000 \
@@ -334,6 +339,10 @@ Each task uses one GPU. Tasks 0–7 start in O mode and tasks 8–15 start in X 
 Use `sbatch --array=0,8 scripts/benchmark_vertical_chapman.slurm` to try the
 100-shot case for both modes. The frequencies include both endpoints and are
 evenly spaced from 1 to 12 MHz. WFWC mode switching is enabled.
+
+`--n-steps` sets the number of saved samples per ray. The adaptive controller
+chooses its own integration steps. Use `--max-ray-trials` to change the
+12,000-trial limit per ray. The timing report records the controller settings.
 
 The truth Chapman parameters are `[4e12, 250000, 40000]` in SI units. Both
 generation and fitting use the standard vertical dipole scaled to one quarter

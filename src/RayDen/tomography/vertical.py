@@ -1,6 +1,7 @@
 """Synthetic vertical-incidence observations and parameterized WFWC inversion."""
 
-from dataclasses import replace
+from dataclasses import asdict, replace
+import json
 
 import jax
 import jax.numpy as jnp
@@ -9,7 +10,7 @@ import numpy as np
 from ..models.collisions import coll_3d_exp
 from ..models.density import chap, firic
 from ..models.magnetic import B_dip_3d
-from ..rt import make_wfwc_tracer, parameterization
+from ..rt import CashKarpOptions, make_wfwc_tracer, parameterization
 from .inversion import solve_tomography
 from .options import TomographyOptions
 
@@ -19,6 +20,7 @@ PROFILES = {
     "firic": (firic, ("cE", "cF1", "cF2", "hmE", "hmF1", "hmF2",
                      "gamma_m_E", "gamma_m_F1", "gamma_m_F2")),
 }
+VERTICAL_ADAPTIVE = CashKarpOptions(max_steps=12000)
 
 
 def _backgrounds(dipole_scale=1.):
@@ -46,7 +48,7 @@ def _profile(model, parameters):
 
 def vertical_observations(model, parameters, frequencies_hz, *,
                           n_steps=4000, t_max_ms=8., mode="O", dipole_scale=1.,
-                          batch_size=None):
+                          batch_size=None, adaptive=VERTICAL_ADAPTIVE):
     """Generate first ground-return times at fixed 90-degree elevation."""
     density, _, parameters = _profile(model, parameters)
     frequencies = np.asarray(frequencies_hz, dtype=float)
@@ -62,6 +64,7 @@ def vertical_observations(model, parameters, frequencies_hz, *,
         parameterization(density, jnp.asarray(parameters)),
         *_backgrounds(dipole_scale),
         N_steps=n_steps, use_event=False, track_polarization=False, mode=mode,
+        adaptive=adaptive,
     )
 
     @jax.jit
@@ -87,19 +90,21 @@ def vertical_observations(model, parameters, frequencies_hz, *,
         "t_max_ms": t_max_ms,
         "mode": mode,
         "dipole_scale": dipole_scale,
+        "adaptive_options": json.dumps(asdict(adaptive) if adaptive is not None else None),
     }
 
 
 def solve_vertical_tomography(model, frequencies_hz, arrival_times_s,
                               initial_parameters, *, options=None, logger=None,
                               parameter_scales=None, parameter_prior_sigmas=None,
-                              dipole_scale=1.):
+                              dipole_scale=1., adaptive=VERTICAL_ADAPTIVE):
     """Fit a horizontally homogeneous profile to monostatic WFWC echoes."""
     density, names, parameters = _profile(model, initial_parameters)
     options = replace(
         options if options is not None else TomographyOptions(n_steps=4000, t_max_ms=8.),
         background="WFWC", density_mode="parameterization", fit_launch_angles=False,
         breit_tuve=False, ray_dim=3, launch_alt_km=0.01,
+        adaptive=adaptive,
     )
     times = np.asarray(arrival_times_s, dtype=float)
     if np.any((times <= 0) | (times > options.t_max_ms * 1e-3)):

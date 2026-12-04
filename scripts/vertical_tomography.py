@@ -1,10 +1,12 @@
 """Fit a vertical WFWC profile to an observation archive."""
 
 import argparse
+import json
 from pathlib import Path
 
 import numpy as np
 
+from RayDen.rt import CashKarpOptions
 from RayDen.tomography import TomographyOptions
 from RayDen.tomography.vertical import solve_vertical_tomography
 
@@ -18,6 +20,9 @@ def fit_observations(observation_file, initial_parameters, *, max_steps,
         times = observations["arrival_time_s"]
         mode = str(observations.get("mode", np.array("O")).item())
         dipole_scale = float(observations.get("dipole_scale", np.array(1.)).item())
+        adaptive_options = str(observations.get("adaptive_options", np.array("null")).item())
+        settings = json.loads(adaptive_options)
+        adaptive = CashKarpOptions(**settings) if settings is not None else None
         options = TomographyOptions(
             n_steps=int(observations["n_steps"].item()),
             t_max_ms=float(observations["t_max_ms"].item()),
@@ -26,9 +31,10 @@ def fit_observations(observation_file, initial_parameters, *, max_steps,
         )
     result = solve_vertical_tomography(
         model, frequencies, times, initial_parameters, options=options,
-        logger=logger, dipole_scale=dipole_scale,
+        logger=logger, dipole_scale=dipole_scale, adaptive=adaptive,
     )
-    return dict(model=model, mode=mode, dipole_scale=dipole_scale, **result.data)
+    return dict(model=model, mode=mode, dipole_scale=dipole_scale,
+                adaptive_options=adaptive_options, **result.data)
 
 
 def main():
