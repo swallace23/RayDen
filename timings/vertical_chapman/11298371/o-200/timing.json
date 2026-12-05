@@ -1,0 +1,78 @@
+{
+  "status": "complete",
+  "stage": "complete",
+  "initial_mode": "O",
+  "requested_shots": 200,
+  "frequency_range_mhz": [
+    1.0,
+    12.0
+  ],
+  "truth_parameters": [
+    4000000000000.0,
+    250000.0,
+    40000.0
+  ],
+  "initial_parameters": [
+    3980000000000.0,
+    249500.0,
+    40100.0
+  ],
+  "dipole_scale": 0.25,
+  "truth_reference_cutoff_mhz": {
+    "plasma": 17.95732562875281,
+    "lower": 17.768783181382073,
+    "upper": 18.14786867763338
+  },
+  "initial_reference_cutoff_mhz": {
+    "plasma": 17.912376057306783,
+    "lower": 17.72379362669695,
+    "upper": 18.102965018453123
+  },
+  "trace_steps": 4000,
+  "trace_duration_ms": 8.0,
+  "optimizer_iteration_limit": 25,
+  "generation_batch_size": 32,
+  "jax_version": "0.11.0",
+  "timings_seconds": {
+    "observation_generation_including_compilation": 24.13168679299997,
+    "inversion_including_setup_and_diagnostics": 508.6986973579915,
+    "optimizer_including_compilation": 501.2570339489903,
+    "optimizer_steps": [
+      35.42287235398544,
+      19.397760852007195,
+      19.39436537900474,
+      19.396732449997216,
+      19.4598184619972,
+      19.405919707001885,
+      19.44850622100057,
+      19.452171882003313,
+      19.414483861008193,
+      19.40647091701976,
+      19.4045933560119,
+      19.40302924401476,
+      19.397245689004194,
+      19.407646316016326,
+      19.405441353999777,
+      19.402342351997504,
+      19.40250298200408,
+      19.400748256011866,
+      19.40580539201619,
+      19.402490870008478,
+      19.404153395007597,
+      19.40279575099703,
+      19.400352188007673,
+      19.406770024012076,
+      19.40326437400654
+    ],
+    "first_optimizer_step_including_compilation": 35.42287235398544,
+    "mean_optimizer_step_after_first": 19.40939213642317,
+    "mean_optimizer_step_after_first_per_shot": 0.09704696068211584,
+    "total": 532.8987434699957
+  },
+  "backend": "gpu",
+  "device": "NVIDIA L40S",
+  "stage_started_unix_seconds": 1796353951.656484,
+  "ground_returns": 200,
+  "optimizer_status": "optimistix._solution.RESULTS<The maximum number of steps was reached in the nonlinear solver. The problem may not be solveable (e.g., a root-find on a function that has no roots), or you may need to increase `max_steps`.>",
+  "optimizer_iterations": 25
+}

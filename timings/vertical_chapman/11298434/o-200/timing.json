@@ -1,0 +1,83 @@
+{
+  "status": "complete",
+  "stage": "complete",
+  "initial_mode": "O",
+  "requested_shots": 200,
+  "frequency_range_mhz": [
+    1.0,
+    12.0
+  ],
+  "truth_parameters": [
+    4000000000000.0,
+    250000.0,
+    40000.0
+  ],
+  "initial_parameters": [
+    3980000000000.0,
+    249500.0,
+    40100.0
+  ],
+  "dipole_scale": 0.25,
+  "truth_reference_cutoff_mhz": {
+    "plasma": 17.95732562875281,
+    "lower": 17.768783181382073,
+    "upper": 18.14786867763338
+  },
+  "initial_reference_cutoff_mhz": {
+    "plasma": 17.912376057306783,
+    "lower": 17.72379362669695,
+    "upper": 18.102965018453123
+  },
+  "saved_samples": 4000,
+  "integrator": "adaptive Cash\u2013Karp",
+  "adaptive_options": {
+    "position_atol": 1e-08,
+    "position_rtol": 1e-08,
+    "wavevector_atol": 1e-08,
+    "wavevector_rtol": 1e-08,
+    "initial_step": 1e-07,
+    "max_step": 1e-06,
+    "max_steps": 12000
+  },
+  "trace_duration_ms": 8.0,
+  "optimizer_iteration_limit": 20,
+  "generation_batch_size": 32,
+  "jax_version": "0.11.0",
+  "timings_seconds": {
+    "observation_generation_including_compilation": 51.11594605600112,
+    "inversion_including_setup_and_diagnostics": 944.4339849379903,
+    "optimizer_including_compilation": 928.9170995430031,
+    "optimizer_steps": [
+      72.326159165008,
+      45.07723160399473,
+      45.08121309799026,
+      45.079679984017275,
+      45.08212247901247,
+      45.08290120700258,
+      45.083731274004094,
+      45.08138133600005,
+      45.0792018630018,
+      45.07497360900743,
+      45.07737838799949,
+      45.08937299301033,
+      45.08512784601771,
+      45.08528436999768,
+      45.08428966900101,
+      45.08767403199454,
+      45.08847999200225,
+      45.08788223899319,
+      45.08737898000982,
+      45.08693872200092
+    ],
+    "first_optimizer_step_including_compilation": 72.326159165008,
+    "mean_optimizer_step_after_first": 45.08327598342409,
+    "mean_optimizer_step_after_first_per_shot": 0.22541637991712044,
+    "total": 995.6125310150092
+  },
+  "backend": "gpu",
+  "device": "NVIDIA L40S",
+  "stage_started_unix_seconds": 1796355293.736238,
+  "ground_returns": 200,
+  "optimizer_status": "optimistix._solution.RESULTS<The maximum number of steps was reached in the nonlinear solver. The problem may not be solveable (e.g., a root-find on a function that has no roots), or you may need to increase `max_steps`.>",
+  "optimizer_iterations": 20
+}

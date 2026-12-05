@@ -1,0 +1,44 @@
+{
+  "status": "failed",
+  "stage": "observation_generation",
+  "initial_mode": "X",
+  "requested_shots": 1000,
+  "frequency_range_mhz": [
+    1.0,
+    12.0
+  ],
+  "truth_parameters": [
+    4000000000000.0,
+    250000.0,
+    40000.0
+  ],
+  "initial_parameters": [
+    3980000000000.0,
+    249500.0,
+    40100.0
+  ],
+  "dipole_scale": 0.25,
+  "truth_reference_cutoff_mhz": {
+    "plasma": 17.95732562875281,
+    "lower": 17.768783181382073,
+    "upper": 18.14786867763338
+  },
+  "initial_reference_cutoff_mhz": {
+    "plasma": 17.912376057306783,
+    "lower": 17.72379362669695,
+    "upper": 18.102965018453123
+  },
+  "trace_steps": 4000,
+  "trace_duration_ms": 8.0,
+  "optimizer_iteration_limit": 5,
+  "generation_batch_size": 32,
+  "jax_version": "0.11.0",
+  "timings_seconds": {
+    "elapsed_in_failed_stage": 11.426204590999987,
+    "total": 11.455589180986863
+  },
+  "backend": "gpu",
+  "device": "NVIDIA L40S",
+  "stage_started_unix_seconds": 1796352366.9213552,
+  "error": "JaxRuntimeError: INTERNAL: CpuCallback error calling callback: Traceback (most recent call last):\n  File \"/dartfs-hpc/rc/home/5/f0071m5/RayDen/scripts/benchmark_vertical_chapman.py\", line 143, in <module>\n  File \"/dartfs-hpc/rc/home/5/f0071m5/RayDen/scripts/benchmark_vertical_chapman.py\", line 101, in main\n  File \"/dartfs-hpc/rc/home/5/f0071m5/RayDen/src/RayDen/tomography/vertical.py\", line 78, in vertical_observations\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/traceback_util.py\", line 195, in reraise_with_filtered_traceback\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/lax/control_flow/loops.py\", line 2769, in map\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/traceback_util.py\", line 195, in reraise_with_filtered_traceback\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/lax/control_flow/loops.py\", line 459, in scan\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/core.py\", line 727, in bind\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/core.py\", line 735, in bind_with_trace\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/core.py\", line 1316, in process_primitive\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/dispatch.py\", line 88, in apply_primitive\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/traceback_util.py\", line 195, in reraise_with_filtered_traceback\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/pjit.py\", line 266, in cache_miss\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/pjit.py\", line 142, in _run_python_pjit\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/pjit.py\", line 1222, in _pjit_call_impl_python\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/profiler.py\", line 420, in wrapper\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/interpreters/pxla.py\", line 413, in __call__\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/callback.py\", line 816, in _wrapped_callback\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/debugging.py\", line 200, in _callback\n  File \"/dartfs-hpc/rc/home/5/f0071m5/.conda/envs/jax-gpu/lib/python3.14/site-packages/jax/_src/debugging.py\", line 91, in debug_callback_impl\nRuntimeError: jax.debug.callback failed to find a local CPU device to place the inputs on. Make sure \"cpu\" is listed in --jax_platforms or the JAX_PLATFORMS environment variable. [executable_name='jit_concatenate']"
+}
