@@ -392,3 +392,30 @@ per-shot-count directory under its Slurm array job ID.
   and 1,000 shots per mode to limit the size of the joint least-squares problem.
   Results go to `timings/oblique_chapman/`. Use `--array=0,4` for the 100-shot
   cases.
+
+### Oblique Chapman receiver-tolerance experiment
+
+Submit from the RayDen checkout.
+
+```bash
+sbatch scripts/benchmark_oblique_chapman_nested.slurm
+```
+
+Each array task generates one 1,000-frequency grid spanning 4–12 MHz for its
+launch mode, with a 1 cm receiver miss tolerance for synthetic truth rays.
+It also searches the initial Chapman profile on the full grid with the
+benchmark's 10 m tolerance. The 100-, 200-, 500-, and 1,000-shot fits use nested
+subsets spanning the full band, with identical arrival times and initial launch
+angles wherever their frequencies overlap. The inversion settings match the
+original benchmark with a 25-step optimizer limit.
+
+Results go to `timings/oblique_chapman_nested/<array-job-id>/`. The
+`o-master.npz` and `x-master.npz` files hold the full grids. Each fit has the
+usual `observations.npz`, `fit.npz`, and `timing.json`. Saved
+`master_frequency_index` values identify which rays were used, and timing
+reports record the shared truth and initial launch searches separately.
+
+For a matched 10 m control on the same nested frequency grids, submit
+`sbatch scripts/benchmark_oblique_chapman_nested.slurm --launch-tolerance-m 10`.
+For a small O-mode Slurm smoke run, submit
+`sbatch --array=0 scripts/benchmark_oblique_chapman_nested.slurm --shots 3 --nested-shot-counts 2 3`.

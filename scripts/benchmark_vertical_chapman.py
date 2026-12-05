@@ -64,17 +64,22 @@ def benchmark_args(parser):
 
 
 def run_benchmark(args, truth, initial, frequency_range_mhz, *, generate,
-                  fit_worker=fit_observations, metadata=None, minimum_cutoff_mhz=None):
+                  fit_worker=fit_observations, metadata=None, minimum_cutoff_mhz=None,
+                  frequencies_hz=None):
     """Generate observations, run the inversion, and write the benchmark artifacts."""
     adaptive = replace(VERTICAL_ADAPTIVE, max_steps=args.max_ray_trials)
+
+    min_mhz, max_mhz = frequency_range_mhz
+    frequencies = (np.linspace(min_mhz * 1e6, max_mhz * 1e6, args.shots)
+                   if frequencies_hz is None else np.asarray(frequencies_hz))
+    if frequencies.shape != (args.shots,):
+        raise ValueError("Frequency grid must have one entry per shot")
 
     output = args.output_dir / f"{args.mode.lower()}-{args.shots}"
     output.mkdir(parents=True, exist_ok=True)
     report_path = output / "timing.json"
     observation_path = output / "observations.npz"
     fit_path = output / "fit.npz"
-    min_mhz, max_mhz = frequency_range_mhz
-    frequencies = np.linspace(min_mhz * 1e6, max_mhz * 1e6, args.shots)
     timings = {}
     report = {
         "status": "running",

@@ -1,27 +1,35 @@
 """Benchmark a bistatic WFWC inversion for Chapman density and launch angles."""
 
-from dataclasses import asdict
+from argparse import Namespace
+from dataclasses import asdict, replace
+from functools import partial
 import json
 import time
 
+import jax
 import numpy as np
 
 from RayDen.coordinates import receiver_position
 from RayDen.models.density import chap
 from RayDen.rt import CashKarpOptions, find_launch_solutions, make_wfwc_tracer, parameterization
 from RayDen.tomography import TomographyOptions, solve_tomography
-from RayDen.tomography.vertical import PROFILES, _backgrounds
+from RayDen.tomography.vertical import PROFILES, VERTICAL_ADAPTIVE, _backgrounds
 
-from benchmark_vertical_chapman import INITIAL, TRUTH, benchmark_args, benchmark_parser, run_benchmark
+from benchmark_vertical_chapman import (
+    DIPOLE_SCALE, INITIAL, TRUTH, benchmark_args, benchmark_parser, run_benchmark,
+)
 
 
 GEOMETRY = dict(tx_lon=-71.49, tx_lat=42.62, rx_lon=-72.29, rx_lat=43.7)
 LAUNCH_ALT_M = 10.
 TARGET_TOLERANCE_M = 10.
+FREQUENCY_RANGE_MHZ = (4., 12.)
+RAY_FIELDS = ("frequency_hz", "arrival_time_s", "elevation_deg", "azimuth_deg", "total_miss_m")
 
 
 def search_launch_angles(parameters, frequencies_hz, geometry, *, n_steps,
-                         t_max_ms, mode, dipole_scale, adaptive):
+                         t_max_ms, mode, dipole_scale, adaptive,
+                         target_tolerance_m=TARGET_TOLERANCE_M):
     receiver = receiver_position(
         geometry["tx_lon"], geometry["tx_lat"], geometry["rx_lon"], geometry["rx_lat"],
     )
@@ -32,26 +40,36 @@ def search_launch_angles(parameters, frequencies_hz, geometry, *, n_steps,
     )
     solutions = find_launch_solutions(
         tracer, frequencies_hz, receiver_r=receiver, launch_alt_m=LAUNCH_ALT_M,
-        t_max=t_max_ms * 1e-3, target_tolerance_m=TARGET_TOLERANCE_M,
-        elevation_tolerance_deg=1e-5,
+        t_max=t_max_ms * 1e-3, target_tolerance_m=target_tolerance_m,
+        elevation_tolerance_deg=min(1e-5, target_tolerance_m * 1e-6),
     )
     reached = np.asarray([solution["target_reached"] for solution in solutions])
     return {
         key: np.asarray([solution[key] for solution in solutions])[reached]
-        for key in ("frequency_hz", "arrival_time_s", "elevation_deg", "azimuth_deg",
-                    "total_miss_m")
+        for key in RAY_FIELDS
     }
 
 
-def oblique_observations(frequencies_hz, *, n_steps, t_max_ms, mode, dipole_scale, adaptive):
+def oblique_observations(frequencies_hz, *, n_steps, t_max_ms, mode, dipole_scale, adaptive,
+                         target_tolerance_m=TARGET_TOLERANCE_M):
     observations = search_launch_angles(
         TRUTH, frequencies_hz, GEOMETRY, n_steps=n_steps, t_max_ms=t_max_ms,
         mode=mode, dipole_scale=dipole_scale, adaptive=adaptive,
+        target_tolerance_m=target_tolerance_m,
     )
     return dict(
         **observations, **GEOMETRY, model="chapman", n_steps=n_steps, t_max_ms=t_max_ms,
         mode=mode, dipole_scale=dipole_scale, adaptive_options=json.dumps(asdict(adaptive)),
     )
+
+
+def require_launch_grid(launch, frequencies, profile):
+    missing = np.setdiff1d(frequencies, launch["frequency_hz"]) / 1e6
+    if missing.size:
+        raise ValueError(f"No {profile} launch solution for {missing.size} frequencies, "
+                         f"first at {missing[0]:g} MHz")
+    if not np.array_equal(launch["frequency_hz"], frequencies):
+        raise ValueError(f"{profile.capitalize()} launch solutions do not match the frequency grid")
 
 
 def fit_oblique_observations(observation_file, initial_parameters, *, max_steps):
@@ -66,17 +84,22 @@ def fit_oblique_observations(observation_file, initial_parameters, *, max_steps)
         mode = str(observations["mode"].item())
         dipole_scale = float(observations["dipole_scale"].item())
         adaptive_options = str(observations["adaptive_options"].item())
+        initial_elevations = observations.get("initial_elevation_deg")
+        initial_azimuths = observations.get("initial_azimuth_deg")
     adaptive = CashKarpOptions(**json.loads(adaptive_options))
-    print("Searching for launch angles in the initial Chapman profile")
-    started = time.perf_counter()
-    initial = search_launch_angles(
-        initial_parameters, frequencies, geometry, n_steps=n_steps, t_max_ms=t_max_ms,
-        mode=mode, dipole_scale=dipole_scale, adaptive=adaptive,
-    )
-    launch_search_seconds = time.perf_counter() - started
-    if not np.array_equal(initial["frequency_hz"], frequencies):
-        missing = np.setdiff1d(frequencies, initial["frequency_hz"]) / 1e6
-        raise ValueError(f"No initial launch solution for {missing.size} frequencies, first at {missing[0]:g} MHz")
+    if initial_elevations is None or initial_azimuths is None:
+        print("Searching for launch angles in the initial Chapman profile")
+        started = time.perf_counter()
+        initial = search_launch_angles(
+            initial_parameters, frequencies, geometry, n_steps=n_steps, t_max_ms=t_max_ms,
+            mode=mode, dipole_scale=dipole_scale, adaptive=adaptive,
+        )
+        launch_search_seconds = time.perf_counter() - started
+        require_launch_grid(initial, frequencies, "initial")
+        initial_elevations = initial["elevation_deg"]
+        initial_azimuths = initial["azimuth_deg"]
+    else:
+        launch_search_seconds = 0.
 
     # The solver samples its output density on these axes and traces using chap directly.
     geometry.update(
@@ -92,7 +115,7 @@ def fit_oblique_observations(observation_file, initial_parameters, *, max_steps)
     magnetic, collision = _backgrounds(dipole_scale)
     result = solve_tomography(
         geometry, frequencies, times, truth_elevations, truth_azimuths, initial_parameters,
-        initial_elevations=initial["elevation_deg"], initial_azimuths=initial["azimuth_deg"],
+        initial_elevations=initial_elevations, initial_azimuths=initial_azimuths,
         options=options, density_func=chap, parameter_names=PROFILES["chapman"][1],
         magnetic=magnetic, collision=collision, logger=print,
     )
@@ -102,13 +125,94 @@ def fit_oblique_observations(observation_file, initial_parameters, *, max_steps)
     )
 
 
+def select_observations(observations, indices, _frequencies_hz, **_):
+    per_ray_fields = (*RAY_FIELDS, "initial_elevation_deg", "initial_azimuth_deg")
+    subset = {**observations, "master_frequency_index": indices}
+    for key in per_ray_fields:
+        subset[key] = observations[key][indices]
+    return subset
+
+
+def run_nested_sweep(args, metadata):
+    min_mhz, max_mhz = FREQUENCY_RANGE_MHZ
+    frequencies = np.linspace(min_mhz * 1e6, max_mhz * 1e6, args.shots)
+    adaptive = replace(VERTICAL_ADAPTIVE, max_steps=args.max_ray_trials)
+    trace_options = dict(n_steps=args.n_steps, t_max_ms=args.t_max_ms, mode=args.mode,
+                         dipole_scale=DIPOLE_SCALE, adaptive=adaptive)
+    print(f"Generating {args.shots} {args.mode}-mode truth rays "
+          f"at {args.launch_tolerance_m:g} m receiver tolerance")
+    started = time.perf_counter()
+    observations = oblique_observations(
+        frequencies, **trace_options, target_tolerance_m=args.launch_tolerance_m,
+    )
+    truth_search_seconds = time.perf_counter() - started
+    require_launch_grid(observations, frequencies, "truth")
+    print(f"Searching {args.shots} initial launch angles on the same grid")
+    started = time.perf_counter()
+    initial = search_launch_angles(INITIAL, frequencies, GEOMETRY, **trace_options)
+    initial_search_seconds = time.perf_counter() - started
+    require_launch_grid(initial, frequencies, "initial")
+    observations.update(initial_elevation_deg=initial["elevation_deg"],
+                        initial_azimuth_deg=initial["azimuth_deg"])
+
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    master_path = args.output_dir / f"{args.mode.lower()}-master.npz"
+    temporary = master_path.with_suffix(".tmp.npz")
+    np.savez(temporary, **observations, requested_frequency_hz=frequencies,
+             truth_parameters=TRUTH, initial_parameters=INITIAL,
+             launch_tolerance_m=args.launch_tolerance_m)
+    temporary.replace(master_path)
+    metadata = {
+        **metadata,
+        "master_observation_file": master_path.name,
+        "master_shots": args.shots,
+        "master_truth_launch_search_seconds": truth_search_seconds,
+        "master_initial_launch_search_seconds": initial_search_seconds,
+        "initial_launch_tolerance_m": TARGET_TOLERANCE_M,
+    }
+
+    # Thin each larger subset to keep both band edges and cover the full band.
+    indices = np.arange(args.shots)
+    subsets = {}
+    for count in reversed(args.nested_shot_counts):
+        indices = indices[np.rint(np.linspace(0, indices.size - 1, count)).astype(int)]
+        subsets[count] = indices
+
+    for count in args.nested_shot_counts:
+        indices = subsets[count]
+        run_args = Namespace(**{**vars(args), "shots": count})
+        # Each fit compiles for a different Jacobian shape.
+        jax.clear_caches()
+        run_benchmark(
+            run_args, TRUTH, INITIAL, FREQUENCY_RANGE_MHZ,
+            generate=partial(select_observations, observations, indices),
+            fit_worker=fit_oblique_observations, metadata=metadata,
+            frequencies_hz=frequencies[indices],
+        )
+
+
 def main():
-    args = benchmark_args(benchmark_parser(__doc__, "oblique_chapman", vertical=False))
+    parser = benchmark_parser(__doc__, "oblique_chapman", vertical=False)
+    parser.add_argument("--launch-tolerance-m", type=float, default=TARGET_TOLERANCE_M,
+                        help="Receiver miss tolerance for synthetic truth rays")
+    parser.add_argument("--nested-shot-counts", type=int, nargs="+",
+                        help="Fit these increasing counts from one master grid of --shots rays")
+    args = benchmark_args(parser)
+    if not np.isfinite(args.launch_tolerance_m) or args.launch_tolerance_m <= 0:
+        parser.error("--launch-tolerance-m must be finite and positive")
+    metadata = {"geometry_deg": GEOMETRY, "launch_alt_m": LAUNCH_ALT_M,
+                "launch_tolerance_m": args.launch_tolerance_m}
+    if args.nested_shot_counts:
+        counts = args.nested_shot_counts
+        if counts != sorted(set(counts)) or counts[0] < 2 or counts[-1] != args.shots:
+            parser.error("--nested-shot-counts must be increasing from at least 2 up to --shots")
+        run_nested_sweep(args, metadata)
+        return
+
     run_benchmark(
-        args, TRUTH, INITIAL, (4., 12.), generate=oblique_observations,
-        fit_worker=fit_oblique_observations,
-        metadata={"geometry_deg": GEOMETRY, "launch_alt_m": LAUNCH_ALT_M,
-                  "launch_tolerance_m": TARGET_TOLERANCE_M},
+        args, TRUTH, INITIAL, FREQUENCY_RANGE_MHZ,
+        generate=partial(oblique_observations, target_tolerance_m=args.launch_tolerance_m),
+        fit_worker=fit_oblique_observations, metadata=metadata,
     )
 
 
