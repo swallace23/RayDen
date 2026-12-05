@@ -1,0 +1,65 @@
+{
+  "status": "complete",
+  "stage": "complete",
+  "initial_mode": "O",
+  "requested_shots": 200,
+  "frequency_range_mhz": [
+    4.0,
+    12.0
+  ],
+  "truth_parameters": [
+    4000000000000.0,
+    250000.0,
+    40000.0
+  ],
+  "initial_parameters": [
+    3980000000000.0,
+    249500.0,
+    40100.0
+  ],
+  "dipole_scale": 0.25,
+  "saved_samples": 4000,
+  "integrator": "adaptive Cash\u2013Karp",
+  "adaptive_options": {
+    "position_atol": 1e-08,
+    "position_rtol": 1e-08,
+    "wavevector_atol": 1e-08,
+    "wavevector_rtol": 1e-08,
+    "initial_step": 1e-07,
+    "max_step": 1e-06,
+    "max_steps": 12000
+  },
+  "trace_duration_ms": 8.0,
+  "optimizer_iteration_limit": 25,
+  "jax_version": "0.11.0",
+  "timings_seconds": {
+    "observation_generation_including_compilation": 967.0416260740021,
+    "inversion_including_setup_and_diagnostics": 1198.1525592539692,
+    "initial_launch_search_including_compilation": 1068.1589035469806,
+    "optimizer_including_compilation": 108.46836678899126,
+    "optimizer_steps": [
+      73.82049471599748,
+      11.552081382018514,
+      11.546121296007186,
+      11.546531207975931
+    ],
+    "first_optimizer_step_including_compilation": 73.82049471599748,
+    "mean_optimizer_step_after_first": 11.548244628667211,
+    "mean_optimizer_step_after_first_per_shot": 0.05774122314333605,
+    "total": 2165.256771394983
+  },
+  "geometry_deg": {
+    "tx_lon": -71.49,
+    "tx_lat": 42.62,
+    "rx_lon": -72.29,
+    "rx_lat": 43.7
+  },
+  "launch_alt_m": 10.0,
+  "launch_tolerance_m": 10.0,
+  "backend": "gpu",
+  "device": "NVIDIA A100 80GB PCIe MIG 3g.40gb",
+  "stage_started_unix_seconds": 1796443484.082599,
+  "ground_returns": 200,
+  "optimizer_status": "optimistix._solution.RESULTS<>",
+  "optimizer_iterations": 4
+}

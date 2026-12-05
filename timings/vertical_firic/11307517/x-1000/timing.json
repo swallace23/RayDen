@@ -1,0 +1,78 @@
+{
+  "status": "complete",
+  "stage": "complete",
+  "initial_mode": "X",
+  "requested_shots": 1000,
+  "frequency_range_mhz": [
+    1.0,
+    4.0
+  ],
+  "truth_parameters": [
+    8.077199734858596,
+    15.767242360637555,
+    17.99025991382638,
+    110.0,
+    144.8391460284628,
+    209.54041722417946,
+    18.0,
+    36.2097865071157,
+    49.77020861208973
+  ],
+  "initial_parameters": [
+    8.036813736184303,
+    15.688406148834368,
+    17.90030861425725,
+    109.78,
+    144.5494677364059,
+    209.1213363897311,
+    18.044999999999998,
+    36.30031097338349,
+    49.89463413361995
+  ],
+  "dipole_scale": 0.25,
+  "saved_samples": 4000,
+  "integrator": "adaptive Cash\u2013Karp",
+  "adaptive_options": {
+    "position_atol": 1e-08,
+    "position_rtol": 1e-08,
+    "wavevector_atol": 1e-08,
+    "wavevector_rtol": 1e-08,
+    "initial_step": 1e-07,
+    "max_step": 1e-06,
+    "max_steps": 12000
+  },
+  "trace_duration_ms": 8.0,
+  "optimizer_iteration_limit": 25,
+  "jax_version": "0.11.0",
+  "timings_seconds": {
+    "observation_generation_including_compilation": 237.2025232820306,
+    "inversion_including_setup_and_diagnostics": 406.0213668200304,
+    "optimizer_including_compilation": 363.6109186029644,
+    "optimizer_steps": [
+      180.9429652359686,
+      45.669943617947865,
+      45.661412494955584,
+      45.65738893998787,
+      45.6700187989627
+    ],
+    "first_optimizer_step_including_compilation": 180.9429652359686,
+    "mean_optimizer_step_after_first": 45.664690962963505,
+    "mean_optimizer_step_after_first_per_shot": 0.0456646909629635,
+    "total": 643.2807352520176
+  },
+  "generation_batch_size": 32,
+  "truth_source": {
+    "model": "PyIRI FIRIC estimate",
+    "time_utc": "2020-06-18T17:00:00Z",
+    "latitude_deg": 42.62,
+    "longitude_deg": -71.49,
+    "f107_obs_sfu": 67.9,
+    "daily_ap": 4
+  },
+  "backend": "gpu",
+  "device": "NVIDIA A100 80GB PCIe MIG 3g.40gb",
+  "stage_started_unix_seconds": 1796463318.2481816,
+  "ground_returns": 1000,
+  "optimizer_status": "optimistix._solution.RESULTS<>",
+  "optimizer_iterations": 5
+}
