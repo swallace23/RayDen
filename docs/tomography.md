@@ -415,6 +415,21 @@ per-shot-count directory under its Slurm array job ID.
 
 ### Oblique Chapman receiver-tolerance experiment
 
+To vary receiver tolerance at a fixed shot count, submit from the checkout.
+
+```bash
+sbatch scripts/benchmark_oblique_chapman_tolerance.slurm
+```
+
+The array fits 100 shots over 4–12 MHz for each combination of O/X launch mode
+and synthetic truth landing tolerance (10 cm or 1 m). Each fit
+uses a 10 m receiver tolerance when searching for its initial launch angles.
+Results are grouped under
+`timings/oblique_chapman_tolerance/<array-job-id>/<tolerance>m/`,
+with the usual observation, fit, and timing files in `o-100/` and `x-100/`.
+
+#### Nested shot-count sweep
+
 Submit from the RayDen checkout.
 
 ```bash
