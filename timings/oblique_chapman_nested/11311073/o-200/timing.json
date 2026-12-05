@@ -1,0 +1,72 @@
+{
+  "status": "complete",
+  "stage": "complete",
+  "initial_mode": "O",
+  "requested_shots": 200,
+  "frequency_range_mhz": [
+    4.0,
+    12.0
+  ],
+  "truth_parameters": [
+    4000000000000.0,
+    250000.0,
+    40000.0
+  ],
+  "initial_parameters": [
+    3980000000000.0,
+    249500.0,
+    40100.0
+  ],
+  "dipole_scale": 0.25,
+  "saved_samples": 4000,
+  "integrator": "adaptive Cash\u2013Karp",
+  "adaptive_options": {
+    "position_atol": 1e-08,
+    "position_rtol": 1e-08,
+    "wavevector_atol": 1e-08,
+    "wavevector_rtol": 1e-08,
+    "initial_step": 1e-07,
+    "max_step": 1e-06,
+    "max_steps": 12000
+  },
+  "trace_duration_ms": 8.0,
+  "optimizer_iteration_limit": 25,
+  "jax_version": "0.11.0",
+  "timings_seconds": {
+    "observation_generation_including_compilation": 1.4977995306253433e-05,
+    "inversion_including_setup_and_diagnostics": 96.54139132099226,
+    "initial_launch_search_including_compilation": 0.0,
+    "optimizer_including_compilation": 82.33632700500311,
+    "optimizer_steps": [
+      63.60117207898293,
+      6.2492144129937515,
+      6.243817949027289,
+      6.238511335046496
+    ],
+    "first_optimizer_step_including_compilation": 63.60117207898293,
+    "mean_optimizer_step_after_first": 6.243847899022512,
+    "mean_optimizer_step_after_first_per_shot": 0.03121923949511256,
+    "total": 96.59614480502205
+  },
+  "geometry_deg": {
+    "tx_lon": -71.49,
+    "tx_lat": 42.62,
+    "rx_lon": -72.29,
+    "rx_lat": 43.7
+  },
+  "launch_alt_m": 10.0,
+  "launch_tolerance_m": 0.01,
+  "master_observation_file": "o-master.npz",
+  "master_shots": 1000,
+  "master_truth_launch_search_seconds": 5912.415267780016,
+  "master_initial_launch_search_seconds": 1613.160325645993,
+  "initial_launch_tolerance_m": 10.0,
+  "backend": "gpu",
+  "device": "NVIDIA A100 80GB PCIe MIG 3g.40gb",
+  "stage_started_unix_seconds": 1796499756.0831325,
+  "ground_returns": 200,
+  "optimizer_status": "optimistix._solution.RESULTS<>",
+  "optimizer_iterations": 4,
+  "ray_batch_size": 64,
+  "optimizer_linear_solver": "block_qr"
+}
