@@ -251,18 +251,47 @@ def make_forward_model(
             in_axes=(None, 0, 0, 0, 0),
         )
 
+        def predict_positions(medium, elevations, azimuths):
+            return arrival_positions(
+                make_model(medium), frequencies_jax, elevations, azimuths, observed_times_jax,
+            )
+
+        if args.density_mode == "parameterization" and args.fit_launch_angles:
+            # Each ray depends only on the shared medium and its own two angles.
+            # Differentiate the local trace before assembling the global Jacobian.
+            def ray_position_and_jacobian(medium, frequency, elevation, azimuth, arrival_time):
+                parameters = jnp.concatenate((medium, jnp.stack((elevation, azimuth))))
+
+                def predict(parameters):
+                    position = arrival_position(
+                        make_model(parameters[:-2]), frequency, parameters[-2], parameters[-1],
+                        arrival_time,
+                    )
+                    return position, position
+
+                jacobian, position = jax.jacfwd(predict, has_aux=True)(parameters)
+                return position, jacobian
+
+            positions_and_jacobians = jax.vmap(
+                ray_position_and_jacobian, in_axes=(None, 0, 0, 0, 0),
+            )
+            predict_positions = jax.custom_jvp(predict_positions)
+
+            @predict_positions.defjvp
+            def predict_positions_jvp(primals, tangents):
+                medium, elevations, azimuths = primals
+                medium_delta, elevation_delta, azimuth_delta = tangents
+                positions, jacobians = positions_and_jacobians(
+                    medium, frequencies_jax, elevations, azimuths, observed_times_jax,
+                )
+                angle_delta = jnp.stack((elevation_delta, azimuth_delta), axis=-1)
+                position_delta = jacobians[..., :-2] @ medium_delta + jnp.einsum(
+                    "nij,nj->ni", jacobians[..., -2:], angle_delta,
+                )
+                return positions, position_delta
+
         def forward_residual(state):
-            medium_parameters, optimized_elevation, optimized_azimuth = (
-                split_state(state)
-            )
-            model = make_model(medium_parameters)
-            positions = arrival_positions(
-                model,
-                frequencies_jax,
-                optimized_elevation,
-                optimized_azimuth,
-                observed_times_jax,
-            )
+            positions = predict_positions(*split_state(state))
             return ((positions - receiver_r) / position_scales).ravel()
 
 

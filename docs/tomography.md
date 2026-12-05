@@ -362,3 +362,33 @@ include compilation. The report also saves the active stage before each major
 operation, so the Slurm log can be paired with the report if the job is killed
 during a capacity test. The default optimizer limit is five iterations.
 Override it with `--max-steps`; use `--output-dir` for a custom results path.
+
+### Vertical FIRIC and oblique Chapman benchmarks
+
+Submit from the RayDen checkout.
+
+```bash
+sbatch scripts/benchmark_vertical_firic.slurm
+sbatch scripts/benchmark_oblique_chapman.slurm
+```
+
+Both sweeps use the same quarter-strength dipole, exponential collision
+profile, and adaptive Cash–Karp controller as the vertical Chapman benchmark.
+Each saves `observations.npz`, `fit.npz`, and `timing.json` in a per-mode,
+per-shot-count directory under its Slurm array job ID.
+
+- **Vertical FIRIC** uses the vertical Chapman array's shot counts and launch
+  modes over 1–4 MHz. The nine truth parameters were generated with
+  `est_firic_params(2020, 6, 18, 17., -71.49, 42.62)` for Millstone Hill at
+  17:00 UTC on June 18, 2020 (daily Ap = 4). The benchmark embeds that vector
+  so GPU tasks can run without IRI or space-weather downloads. Results go to
+  `timings/vertical_firic/`. Use `--array=0,8` for the 100-shot cases.
+- **Oblique Chapman** uses a Millstone Hill transmitter and Dartmouth receiver
+  with the same horizontally homogeneous Chapman truth as the vertical run.
+  It searches for launch solutions over 4–12 MHz in both the truth and initial
+  profiles. The truth search supplies the arrival times, while the initial
+  search seeds the inversion. The fit jointly estimates the density parameters
+  and one elevation and azimuth per frequency. The array uses 100, 200, 500,
+  and 1,000 shots per mode to limit the size of the joint least-squares problem.
+  Results go to `timings/oblique_chapman/`. Use `--array=0,4` for the 100-shot
+  cases.

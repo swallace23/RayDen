@@ -1,4 +1,5 @@
 """Generic parameter fits, including FIRIC and scaled physical parameters."""
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -98,6 +99,40 @@ class ParameterizedTomographyTests(unittest.TestCase):
                 self.assertIs(model['coll_func'], keywords['collision'].func)
             self.assertEqual(result.optimizer.value.shape, (9,))
             self.assertTrue(np.isfinite(result.data['final_cost']))
+
+    def test_joint_parameterized_fit_recovers_shared_medium_and_distinct_ray_angles(self):
+        frequencies = np.array([3e6, 5e6, 7e6])
+        expected_elevations = 45. + frequencies / 1e6
+        expected_azimuths = -frequencies / 1e6
+        distance = np.deg2rad(1.) * R_E
+
+        def trace(model, frequency, launch_altitude, elevation, azimuth, duration):
+            mhz = frequency / 1e6
+            density_residual = model["dens_args"][0] - 10.
+            position = jnp.array([
+                distance + elevation - (45. + mhz) + density_residual,
+                azimuth + mhz,
+                mhz * density_residual,
+            ])
+            return SimpleNamespace(ts=jnp.array([0., duration]), ys=(jnp.stack([position, position]),))
+
+        options = TomographyOptions(
+            density_mode="parameterization", background="NFNC", regularization_weight=0.,
+            horizontal_scale_km=0.001, vertical_scale_km=0.001, max_steps=12,
+            elevation_prior_sigma_deg=1e6, azimuth_prior_sigma_deg=1e6,
+        )
+        with patch("RayDen.tomography.forward.at.make_tracer", return_value=trace):
+            result = solve_tomography(
+                self.geometry, frequencies, [0.001] * 3,
+                expected_elevations, expected_azimuths, [8.],
+                initial_elevations=expected_elevations + 2.,
+                initial_azimuths=expected_azimuths - 1.,
+                density_func=linear_density, options=options,
+            )
+        np.testing.assert_allclose(result.data["parameters"], [10.], atol=1e-6)
+        np.testing.assert_allclose(result.data["elevation_deg"], expected_elevations, atol=1e-6)
+        np.testing.assert_allclose(result.data["azimuth_deg"], expected_azimuths, atol=1e-6)
+        np.testing.assert_allclose(result.data["receiver_miss_m"], 0., atol=1e-6)
 
     def test_parameterized_breit_tuve_evaluates_the_supplied_function(self):
         # One density parameter per height, smoothly evaluated through a custom
