@@ -74,6 +74,7 @@ def require_launch_grid(launch, frequencies, profile):
 
 
 def fit_oblique_observations(observation_file, initial_parameters, *, max_steps,
+                             initial_launch_tolerance_m=TARGET_TOLERANCE_M,
                              ray_batch_size=TomographyOptions.ray_batch_size):
     with np.load(observation_file, allow_pickle=False) as observations:
         geometry = {key: float(observations[key].item()) for key in GEOMETRY}
@@ -95,6 +96,7 @@ def fit_oblique_observations(observation_file, initial_parameters, *, max_steps,
         initial = search_launch_angles(
             initial_parameters, frequencies, geometry, n_steps=n_steps, t_max_ms=t_max_ms,
             mode=mode, dipole_scale=dipole_scale, adaptive=adaptive, reuse_range_slope=True,
+            target_tolerance_m=initial_launch_tolerance_m,
         )
         launch_search_seconds = time.perf_counter() - started
         require_launch_grid(initial, frequencies, "initial")
@@ -152,7 +154,10 @@ def run_nested_sweep(args, metadata):
     require_launch_grid(observations, frequencies, "truth")
     print(f"Searching {args.shots} initial launch angles on the same grid")
     started = time.perf_counter()
-    initial = search_launch_angles(INITIAL, frequencies, GEOMETRY, **trace_options, reuse_range_slope=True)
+    initial = search_launch_angles(
+        INITIAL, frequencies, GEOMETRY, **trace_options, reuse_range_slope=True,
+        target_tolerance_m=args.initial_launch_tolerance_m,
+    )
     initial_search_seconds = time.perf_counter() - started
     require_launch_grid(initial, frequencies, "initial")
     observations.update(initial_elevation_deg=initial["elevation_deg"],
@@ -171,7 +176,6 @@ def run_nested_sweep(args, metadata):
         "master_shots": args.shots,
         "master_truth_launch_search_seconds": truth_search_seconds,
         "master_initial_launch_search_seconds": initial_search_seconds,
-        "initial_launch_tolerance_m": TARGET_TOLERANCE_M,
     }
 
     # Thin each larger subset to keep both band edges and cover the full band.
@@ -198,13 +202,18 @@ def main():
     parser = benchmark_parser(__doc__, "oblique_chapman", vertical=False)
     parser.add_argument("--launch-tolerance-m", type=float, default=TARGET_TOLERANCE_M,
                         help="Receiver miss tolerance for synthetic truth rays")
+    parser.add_argument("--initial-launch-tolerance-m", type=float, default=TARGET_TOLERANCE_M,
+                        help="Receiver miss tolerance for the initial launch-angle search")
     parser.add_argument("--nested-shot-counts", type=int, nargs="+",
                         help="Fit these increasing counts from one master grid of --shots rays")
     args = benchmark_args(parser)
     if not np.isfinite(args.launch_tolerance_m) or args.launch_tolerance_m <= 0:
         parser.error("--launch-tolerance-m must be finite and positive")
+    if not np.isfinite(args.initial_launch_tolerance_m) or args.initial_launch_tolerance_m <= 0:
+        parser.error("--initial-launch-tolerance-m must be finite and positive")
     metadata = {"geometry_deg": GEOMETRY, "launch_alt_m": LAUNCH_ALT_M,
-                "launch_tolerance_m": args.launch_tolerance_m}
+                "launch_tolerance_m": args.launch_tolerance_m,
+                "initial_launch_tolerance_m": args.initial_launch_tolerance_m}
     if args.nested_shot_counts:
         counts = args.nested_shot_counts
         if counts != sorted(set(counts)) or counts[0] < 2 or counts[-1] != args.shots:
@@ -215,7 +224,9 @@ def main():
     run_benchmark(
         args, TRUTH, INITIAL, FREQUENCY_RANGE_MHZ,
         generate=partial(oblique_observations, target_tolerance_m=args.launch_tolerance_m),
-        fit_worker=fit_oblique_observations, metadata=metadata,
+        fit_worker=partial(fit_oblique_observations,
+                           initial_launch_tolerance_m=args.initial_launch_tolerance_m),
+        metadata=metadata,
     )
 
 

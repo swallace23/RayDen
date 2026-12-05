@@ -10,7 +10,7 @@
 set -eo pipefail
 cd "${SLURM_SUBMIT_DIR:-$PWD}"
 
-tolerances_m=(0.1 1)
+tolerances_m=(10 0.01)
 modes=(O X)
 task_index="${SLURM_ARRAY_TASK_ID:-0}"
 tolerance_m="${tolerances_m[task_index / ${#modes[@]}]}"
@@ -22,5 +22,6 @@ conda activate "${RAYDEN_GPU_ENV:-jax-gpu}"
 export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
 export JAX_PLATFORMS=cuda,cpu
 exec python -u scripts/benchmark_oblique_chapman.py \
-    --mode "$mode" --shots 100 --launch-tolerance-m "$tolerance_m" --max-steps 25 \
+    --mode "$mode" --shots 100 --launch-tolerance-m "$tolerance_m" \
+    --initial-launch-tolerance-m 0.01 --max-steps 25 \
     --output-dir "timings/oblique_chapman_tolerance/$job_id/${tolerance_m}m"
