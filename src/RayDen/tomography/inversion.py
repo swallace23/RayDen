@@ -12,6 +12,7 @@ from .parameterizations import make_parameterization
 from .forward import make_forward_model
 from .residuals import make_residual
 from ._diagnostics import make_movie_frames
+from ._block_solver import BlockDescent, BlockLevenbergMarquardt
 
 
 class RecordingLeastSquaresSolver(optx.AbstractLeastSquaresSolver):
@@ -207,6 +208,8 @@ def solve_tomography(
             raise ValueError("density_func must return a scalar density")
     if args.n_steps < 2 or args.max_steps < 1 or args.movie_frame_stride < 1:
         raise ValueError("n_steps must be >= 2; max_steps and movie_frame_stride must be >= 1")
+    if not isinstance(args.ray_batch_size, (int, np.integer)) or args.ray_batch_size < 1:
+        raise ValueError("ray_batch_size must be a positive integer")
     positive = (args.t_max_ms, args.horizontal_scale_km, args.vertical_scale_km,
                 args.prior_sigma_dex, args.time_scale_us,
                 args.elevation_prior_sigma_deg, args.azimuth_prior_sigma_deg,
@@ -370,11 +373,22 @@ def solve_tomography(
             ordered=True,
         )
 
-    base_solver = optx.LevenbergMarquardt(
-        rtol=args.rtol,
-        atol=args.atol,
-        verbose=verbose_step if logger is not None else False,
+    use_block_solver = (
+        args.density_mode == "parameterization" and args.fit_launch_angles and not args.breit_tuve
     )
+    if use_block_solver:
+        base_solver = BlockLevenbergMarquardt(
+            rtol=args.rtol,
+            atol=args.atol,
+            descent=BlockDescent(medium_parameter_count),
+            verbose=verbose_step if logger is not None else lambda **_: None,
+        )
+    else:
+        base_solver = optx.LevenbergMarquardt(
+            rtol=args.rtol,
+            atol=args.atol,
+            verbose=verbose_step if logger is not None else False,
+        )
     iterate_history = [np.asarray(initial_state_jax).copy()]
 
     def record_iterate(value):
@@ -491,6 +505,7 @@ def solve_tomography(
         optimizer_step_wall_seconds=np.asarray(optimizer_step_wall_seconds),
         optimizer_result=str(fit.result),
         optimizer_stats=str(fit.stats),
+        optimizer_linear_solver="block_qr" if use_block_solver else "qr",
         reconstruction=args.density_mode,
         density_mode=args.density_mode,
         medium_parameters=np.asarray(fitted_medium_jax),
@@ -508,6 +523,7 @@ def solve_tomography(
         horizontal_scale_km=args.horizontal_scale_km,
         vertical_scale_km=args.vertical_scale_km,
         max_steps=args.max_steps,
+        ray_batch_size=args.ray_batch_size,
         rtol=args.rtol,
         atol=args.atol,
         forward_model=(

@@ -227,67 +227,84 @@ def make_forward_model(
             args.background, initial_model, args.ray_dim, args.n_steps, False,
             track_polarization=False, adaptive=args.adaptive,
         )
+        arrival_tracer = at.make_tracer(
+            args.background, initial_model, args.ray_dim, args.n_steps, False,
+            track_polarization=False, adaptive=args.adaptive, save_trajectory=False,
+            fixed_step_s=args.t_max_ms * 1e-3 / args.n_steps,
+        )
         log(f"Tracer setup completed in {time.perf_counter() - started:.1f}s")
 
         def arrival_position(model, frequency, elevation, azimuth, arrival_time):
-            solution = tracer(
+            solution = arrival_tracer(
                 model,
                 frequency,
                 args.launch_alt_km * 1e3,
                 elevation,
                 azimuth,
-                args.t_max_ms * 1e-3,
+                arrival_time,
             )
-            positions = solution.ys[0]
-            if args.ray_dim == 2:
-                positions = lift_positions(positions)
-            return jnp.stack([
-                jnp.interp(arrival_time, solution.ts, positions[:, component])
-                for component in range(3)
-            ])
+            position = solution.ys[0][0]
+            return lift_positions(position) if args.ray_dim == 2 else position
 
-        arrival_positions = jax.vmap(
-            arrival_position,
-            in_axes=(None, 0, 0, 0, 0),
-        )
+        ray_count = len(frequencies_jax)
+        batch_size = min(args.ray_batch_size, ray_count)
+        padding = -ray_count % batch_size
+
+        def trace_batches(trace_one, shared, elevations, azimuths):
+            # Pad with valid rays to avoid a separate remainder executable.
+            # Discard those results before forming residuals or Jacobians.
+            rays = (frequencies_jax, elevations, azimuths, observed_times_jax)
+            batches = tuple(jnp.pad(values, (0, padding), mode="edge").reshape(-1, batch_size)
+                            for values in rays)
+            trace_batch = jax.vmap(trace_one, in_axes=(None, 0, 0, 0, 0))
+            result = jax.lax.map(lambda batch: trace_batch(shared, *batch), batches)
+            return jax.tree_util.tree_map(
+                lambda x: x.reshape((-1, *x.shape[2:]))[:ray_count], result,
+            )
 
         def predict_positions(medium, elevations, azimuths):
-            return arrival_positions(
-                make_model(medium), frequencies_jax, elevations, azimuths, observed_times_jax,
-            )
+            return trace_batches(arrival_position, make_model(medium), elevations, azimuths)
 
-        if args.density_mode == "parameterization" and args.fit_launch_angles:
-            # Each ray depends only on the shared medium and its own two angles.
-            # Differentiate the local trace before assembling the global Jacobian.
+        if args.density_mode == "parameterization":
+            # Linearize each ray inside its batch. The outer optimizer only
+            # needs the small, local Jacobians, with no integration state.
             def ray_position_and_jacobian(medium, frequency, elevation, azimuth, arrival_time):
-                parameters = jnp.concatenate((medium, jnp.stack((elevation, azimuth))))
+                parameters = medium
+                if args.fit_launch_angles:
+                    parameters = jnp.concatenate((medium, jnp.stack((elevation, azimuth))))
 
                 def predict(parameters):
+                    if args.fit_launch_angles:
+                        medium_parameters = parameters[:-2]
+                        launch_elevation, launch_azimuth = parameters[-2:]
+                    else:
+                        medium_parameters = parameters
+                        launch_elevation, launch_azimuth = elevation, azimuth
                     position = arrival_position(
-                        make_model(parameters[:-2]), frequency, parameters[-2], parameters[-1],
-                        arrival_time,
+                        make_model(medium_parameters), frequency,
+                        launch_elevation, launch_azimuth, arrival_time,
                     )
                     return position, position
 
                 jacobian, position = jax.jacfwd(predict, has_aux=True)(parameters)
                 return position, jacobian
 
-            positions_and_jacobians = jax.vmap(
-                ray_position_and_jacobian, in_axes=(None, 0, 0, 0, 0),
-            )
             predict_positions = jax.custom_jvp(predict_positions)
 
             @predict_positions.defjvp
             def predict_positions_jvp(primals, tangents):
                 medium, elevations, azimuths = primals
                 medium_delta, elevation_delta, azimuth_delta = tangents
-                positions, jacobians = positions_and_jacobians(
-                    medium, frequencies_jax, elevations, azimuths, observed_times_jax,
+                positions, jacobians = trace_batches(
+                    ray_position_and_jacobian, medium, elevations, azimuths,
                 )
-                angle_delta = jnp.stack((elevation_delta, azimuth_delta), axis=-1)
-                position_delta = jacobians[..., :-2] @ medium_delta + jnp.einsum(
-                    "nij,nj->ni", jacobians[..., -2:], angle_delta,
-                )
+                if args.fit_launch_angles:
+                    angle_delta = jnp.stack((elevation_delta, azimuth_delta), axis=-1)
+                    position_delta = jacobians[..., :-2] @ medium_delta + jnp.einsum(
+                        "nij,nj->ni", jacobians[..., -2:], angle_delta,
+                    )
+                else:
+                    position_delta = jacobians @ medium_delta
                 return positions, position_delta
 
         def forward_residual(state):

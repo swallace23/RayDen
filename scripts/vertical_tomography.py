@@ -12,7 +12,8 @@ from RayDen.tomography.vertical import solve_vertical_tomography
 
 
 def fit_observations(observation_file, initial_parameters, *, max_steps,
-                     regularization_weight=1., logger=print):
+                     regularization_weight=1., logger=print,
+                     ray_batch_size=TomographyOptions.ray_batch_size):
     """Read a vertical observation archive and return the fit data."""
     with np.load(observation_file, allow_pickle=False) as observations:
         model = str(observations["model"].item())
@@ -28,6 +29,7 @@ def fit_observations(observation_file, initial_parameters, *, max_steps,
             t_max_ms=float(observations["t_max_ms"].item()),
             max_steps=max_steps, regularization_weight=regularization_weight,
             wfwc_mode=mode,
+            ray_batch_size=ray_batch_size,
         )
     result = solve_vertical_tomography(
         model, frequencies, times, initial_parameters, options=options,
@@ -45,6 +47,7 @@ def main():
     initial.add_argument("--initial-file", type=Path, help="NumPy .npy parameter vector")
     parser.add_argument("--max-steps", type=int, default=20)
     parser.add_argument("--regularization-weight", type=float, default=1.)
+    parser.add_argument("--ray-batch-size", type=int, default=TomographyOptions.ray_batch_size)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
 
@@ -53,6 +56,7 @@ def main():
         result = fit_observations(
             args.observations, initial_parameters, max_steps=args.max_steps,
             regularization_weight=args.regularization_weight,
+            ray_batch_size=args.ray_batch_size,
         )
     except (ValueError, OSError, KeyError) as exc:
         parser.error(str(exc))

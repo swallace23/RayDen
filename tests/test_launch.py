@@ -1,9 +1,11 @@
 import unittest
 from collections import namedtuple
 from functools import partial
+from unittest.mock import patch
 
 import jax.numpy as jnp
 import numpy as np
+from scipy.optimize import brentq
 
 from RayDen.rt import find_launch_solutions
 
@@ -66,6 +68,24 @@ class LaunchTests(unittest.TestCase):
         self.assertAlmostEqual(result['azimuth_deg'], 85., places=3)
         self.assertLess(result['arrival_time_s'], .004)
 
+    def test_slope_continuation_reduces_root_searches_on_a_dense_grid(self):
+        frequencies = np.linspace(3e6, 4e6, 100)
+        counts = []
+        for reuse_slope in (False, True):
+            with patch('RayDen.rt.launch.brentq', wraps=brentq) as roots:
+                results = find_launch_solutions(
+                    reflecting_tracer, frequencies, receiver_r=[30000., 0., 0.],
+                    target_tolerance_m=1., elevation_tolerance_deg=1e-6,
+                    reuse_range_slope=reuse_slope,
+                )
+                counts.append(roots.call_count)
+            # Recompute the landing independently from the *returned* angle.
+            angles = np.deg2rad([r['elevation_deg'] for r in results])
+            miss = np.abs(frequencies / 1e6 * 10000. / np.tan(angles) - 30000.)
+            self.assertTrue(all(r['target_reached'] for r in results))
+            self.assertLessEqual(miss.max(), 1.)
+        self.assertLess(counts[1], counts[0])
+
     def test_no_ground_return_is_a_failed_measurement(self):
         result = find_launch_solutions(
             partial(reflecting_tracer, returns=False), [3e6],
@@ -92,14 +112,16 @@ class LaunchTests(unittest.TestCase):
             ))
             return Solution(sol.ts, (positions,))
 
-        results = find_launch_solutions(
-            intermittent, [3e6, 3.1e6, 3.2e6, 3.3e6],
-            receiver_r=[30000., 0., 0.], target_tolerance_m=1.,
-        )
-        self.assertEqual([r['target_reached'] for r in results],
-                         [True, False, True, True])
-        self.assertEqual(results[2]['search_mode'], 'continuation')
-        self.assertEqual(results[3]['search_mode'], 'continuation')
+        for reuse_slope in (False, True):
+            results = find_launch_solutions(
+                intermittent, [3e6, 3.1e6, 3.2e6, 3.3e6],
+                receiver_r=[30000., 0., 0.], target_tolerance_m=1.,
+                reuse_range_slope=reuse_slope,
+            )
+            self.assertEqual([r['target_reached'] for r in results],
+                             [True, False, True, True])
+            self.assertEqual(results[2]['search_mode'], 'continuation')
+            self.assertEqual(results[3]['search_mode'], 'continuation')
 
     def test_unsorted_and_duplicate_frequencies(self):
         results = find_launch_solutions(

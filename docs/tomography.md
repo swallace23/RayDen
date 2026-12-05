@@ -134,6 +134,20 @@ angles, and supports either a parameterized density or a grid. `breit_tuve=True`
 uses the midpoint transmission-curve approximation with either density mode;
 parameterized midpoint profiles are evaluated directly at the sampled heights.
 
+Ray inversions save one position per shot, at its observed arrival time. Tune
+`TomographyOptions(ray_batch_size=64)` to control how many rays are traced and
+differentiated together. This also bounds the number of active ray integration
+states as the observation count grows.
+
+For parameterized ray fits with free launch angles, each ray depends on the
+shared density parameters and its own elevation and azimuth. The LM step uses
+a local QR factorization per ray to eliminate those two angle increments,
+including their priors and damping. A second QR solve finds the shared density
+increment, and back-substitution recovers every angle increment. The solver
+uses the same residual and trust-region acceptance rules as dense LM. At a
+fixed number of density parameters, the block solve uses memory proportional
+to the number of rays.
+
 Pass `logger=print` for setup, trial costs, acceptance and convergence checks,
 step timings, and solver status. Compilation can cause initial silence.
 Inspect `result.optimizer.result` for convergence; exhausting steps is returned
@@ -362,6 +376,8 @@ include compilation. The report also saves the active stage before each major
 operation, so the Slurm log can be paired with the report if the job is killed
 during a capacity test. The default optimizer limit is five iterations.
 Override it with `--max-steps`; use `--output-dir` for a custom results path.
+Pass `--ray-batch-size 32` to a benchmark or its Slurm script to override the
+default inversion batch size of 64.
 
 ### Vertical FIRIC and oblique Chapman benchmarks
 
@@ -387,8 +403,12 @@ per-shot-count directory under its Slurm array job ID.
   with the same horizontally homogeneous Chapman truth as the vertical run.
   It searches for launch solutions over 4–12 MHz in both the truth and initial
   profiles. The truth search supplies the arrival times, while the initial
-  search seeds the inversion. The fit jointly estimates the density parameters
-  and one elevation and azimuth per frequency. The array uses 100, 200, 500,
+  search seeds the inversion. On that initial profile, frequency continuation
+  reuses the local slope of landing range versus elevation from previously
+  traced rays. Each proposed angle gets a full receiver-miss check, with a
+  bracketed search available when the prediction misses. The fit jointly
+  estimates the density parameters and one elevation and azimuth per frequency.
+  The array uses 100, 200, 500,
   and 1,000 shots per mode to limit the size of the joint least-squares problem.
   Results go to `timings/oblique_chapman/`. Use `--array=0,4` for the 100-shot
   cases.

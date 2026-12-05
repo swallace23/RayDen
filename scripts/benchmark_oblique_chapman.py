@@ -29,7 +29,7 @@ RAY_FIELDS = ("frequency_hz", "arrival_time_s", "elevation_deg", "azimuth_deg", 
 
 def search_launch_angles(parameters, frequencies_hz, geometry, *, n_steps,
                          t_max_ms, mode, dipole_scale, adaptive,
-                         target_tolerance_m=TARGET_TOLERANCE_M):
+                         target_tolerance_m=TARGET_TOLERANCE_M, reuse_range_slope=False):
     receiver = receiver_position(
         geometry["tx_lon"], geometry["tx_lat"], geometry["rx_lon"], geometry["rx_lat"],
     )
@@ -42,6 +42,7 @@ def search_launch_angles(parameters, frequencies_hz, geometry, *, n_steps,
         tracer, frequencies_hz, receiver_r=receiver, launch_alt_m=LAUNCH_ALT_M,
         t_max=t_max_ms * 1e-3, target_tolerance_m=target_tolerance_m,
         elevation_tolerance_deg=min(1e-5, target_tolerance_m * 1e-6),
+        reuse_range_slope=reuse_range_slope,
     )
     reached = np.asarray([solution["target_reached"] for solution in solutions])
     return {
@@ -72,7 +73,8 @@ def require_launch_grid(launch, frequencies, profile):
         raise ValueError(f"{profile.capitalize()} launch solutions do not match the frequency grid")
 
 
-def fit_oblique_observations(observation_file, initial_parameters, *, max_steps):
+def fit_oblique_observations(observation_file, initial_parameters, *, max_steps,
+                             ray_batch_size=TomographyOptions.ray_batch_size):
     with np.load(observation_file, allow_pickle=False) as observations:
         geometry = {key: float(observations[key].item()) for key in GEOMETRY}
         frequencies = observations["frequency_hz"]
@@ -92,7 +94,7 @@ def fit_oblique_observations(observation_file, initial_parameters, *, max_steps)
         started = time.perf_counter()
         initial = search_launch_angles(
             initial_parameters, frequencies, geometry, n_steps=n_steps, t_max_ms=t_max_ms,
-            mode=mode, dipole_scale=dipole_scale, adaptive=adaptive,
+            mode=mode, dipole_scale=dipole_scale, adaptive=adaptive, reuse_range_slope=True,
         )
         launch_search_seconds = time.perf_counter() - started
         require_launch_grid(initial, frequencies, "initial")
@@ -111,6 +113,7 @@ def fit_oblique_observations(observation_file, initial_parameters, *, max_steps)
         n_steps=n_steps, t_max_ms=t_max_ms, max_steps=max_steps, launch_alt_km=LAUNCH_ALT_M / 1e3,
         adaptive=adaptive, wfwc_mode=mode, density_mode="parameterization",
         fit_launch_angles=True, horizontal_scale_km=0.1, vertical_scale_km=0.1,
+        ray_batch_size=ray_batch_size,
     )
     magnetic, collision = _backgrounds(dipole_scale)
     result = solve_tomography(
@@ -149,7 +152,7 @@ def run_nested_sweep(args, metadata):
     require_launch_grid(observations, frequencies, "truth")
     print(f"Searching {args.shots} initial launch angles on the same grid")
     started = time.perf_counter()
-    initial = search_launch_angles(INITIAL, frequencies, GEOMETRY, **trace_options)
+    initial = search_launch_angles(INITIAL, frequencies, GEOMETRY, **trace_options, reuse_range_slope=True)
     initial_search_seconds = time.perf_counter() - started
     require_launch_grid(initial, frequencies, "initial")
     observations.update(initial_elevation_deg=initial["elevation_deg"],

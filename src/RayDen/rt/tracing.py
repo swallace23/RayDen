@@ -11,7 +11,7 @@ config.update("jax_enable_x64", True)
 def tracer(funcs, func_args,f,H_func=AH.AHH, h0=10.0,theta_deg=30.0,phi_deg=None,T=5.0e-3,
                  N_steps = 1000, use_event=True,dim=3, background="WFWC", *,
                  initial_position=None, initial_wavevector=None, track_polarization=True,
-                 mode_switching=True, adaptive=None):
+                 mode_switching=True, adaptive=None, save_trajectory=True, fixed_step_s=None):
     """A generalized ionospheric ray tracer implemented with JAX and diffrax.
 
     Parameters:
@@ -44,6 +44,8 @@ def tracer(funcs, func_args,f,H_func=AH.AHH, h0=10.0,theta_deg=30.0,phi_deg=None
     (default True). NFNC has no magnetic field and does not track polarization.
     adaptive: pass CashKarpOptions() for Fontell adaptive stepping. None uses
     fixed-step Tsit5. N_steps still controls the number of saved samples.
+    save_trajectory: save the full time grid, or only the endpoint.
+    fixed_step_s: optional fixed integration step independent of the end time.
 
     Returns:
     diffrax.Solution: see https://docs.kidger.site/diffrax/api/solution/#diffrax.Solution
@@ -76,15 +78,18 @@ def tracer(funcs, func_args,f,H_func=AH.AHH, h0=10.0,theta_deg=30.0,phi_deg=None
             mode_switching=mode_switching,
             adaptive=adaptive,
             initial_position=initial_position, initial_wavevector=initial_wavevector,
+            save_trajectory=save_trajectory, fixed_step_s=fixed_step_s,
         )
     elif background=="NFNC":
         dens_func = funcs[0]
         dens_args = func_args[0]
         return _AHNFNC_tracer_jit(dens_args,f,h0,theta_deg,phi_deg,T,N_steps,dens_func=dens_func,use_event=use_event,dim=dim,
                                   initial_position=initial_position, initial_wavevector=initial_wavevector,
-                                  adaptive=adaptive)
+                                  adaptive=adaptive, save_trajectory=save_trajectory,
+                                  fixed_step_s=fixed_step_s)
 
-def make_tracer(background,model, dim, N_steps,use_event, *, track_polarization=True, adaptive=None):
+def make_tracer(background,model, dim, N_steps,use_event, *, track_polarization=True,
+                adaptive=None, save_trajectory=True, fixed_step_s=None):
     """Compatibility factory: return trace(model, f, h0, theta, phi, T).
 
     New code can bind backgrounds with make_nfnc_tracer / make_wfwc_tracer.
@@ -109,6 +114,7 @@ def make_tracer(background,model, dim, N_steps,use_event, *, track_polarization=
             mode_switching=model.get("mode_switching", True),
             adaptive=adaptive,
             initial_position=initial_position, initial_wavevector=initial_wavevector,
+            save_trajectory=save_trajectory, fixed_step_s=fixed_step_s,
         )
     return trace
 

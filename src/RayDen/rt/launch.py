@@ -28,6 +28,7 @@ def find_launch_solutions(
     n_local_elevation=41,
     initial_solutions=None,
     progress_callback=None,
+    reuse_range_slope=False,
 ):
     """Find launch angles and propagation times for a fixed background.
 
@@ -88,6 +89,9 @@ def find_launch_solutions(
         arrival_time_s, such as results from a nearby background.
     progress_callback : callable, optional
         Called as ``callback(index, frequency_hz, result)`` after each search.
+    reuse_range_slope : bool, optional
+        Use nearby traced elevations to estimate the local range derivative
+        for frequency continuation. Every proposed angle is checked by tracing.
 
     Returns
     -------
@@ -400,6 +404,17 @@ def find_launch_solutions(
         upper = min(elev_max, float(center) + local_elevation_span)
         return jnp.linspace(lower, upper, n_local_elevation)
 
+    range_slope = None  # metres per degree on the last successful branch
+    local_radius = min(0.5, local_elevation_span)
+
+    def corrected_elevation(hit):
+        if range_slope is not None:
+            offset = -hit["_range_error_m"] / range_slope
+            angle = hit["elevation_deg"] + offset
+            if abs(offset) <= local_radius and elev_min <= angle <= elev_max:
+                return angle
+        return hit["elevation_deg"]
+
     def forward_refine(frequency_hz, elevation, azimuth):
         if dim == 2:
             azimuth = geometric_azimuth
@@ -407,13 +422,19 @@ def find_launch_solutions(
         best = current
         if best is not None and best["target_reached"]:
             return best
+        if reuse_range_slope and current is not None:
+            angle = corrected_elevation(current)
+            if angle != elevation:
+                trial = evaluate(frequency_hz, angle, azimuth)
+                if trial is not None and trial["target_reached"]:
+                    return trial
         # First lock onto the nearby elevation branch. After each azimuth
         # correction, repeat a fine local range solve instead of returning to
         # the sparse global grid. This retains narrow reflection branches.
         for correction_index in range(max_azimuth_corrections + 1):
             # Try a small bracket before paying for the dense branch search.
-            lower = max(elev_min, elevation - min(0.5, local_elevation_span))
-            upper = min(elev_max, elevation + min(0.5, local_elevation_span))
+            lower = max(elev_min, elevation - local_radius)
+            upper = min(elev_max, elevation + local_radius)
             small_grid = jnp.asarray([lower, elevation, upper])
             roots, _ = elevation_candidates(
                 frequency_hz, azimuth, preferred_elevation=elevation,
@@ -577,9 +598,28 @@ def find_launch_solutions(
                 "scaled_residual": np.inf,
                 "hit_search_boundary": False,
             }
+        result["frequency_hz"] = float(frequency_hz)
+        history_point = result
+        if reuse_range_slope:
+            if result["target_reached"]:
+                # A hit may still have a signed range error within tolerance.
+                # Extrapolate from estimated zero-miss elevations so that this
+                # error does not accumulate across a dense frequency sweep.
+                angle = result["elevation_deg"]
+                nearby = [(el, sample[1]) for (el, az), sample in landing_cache.items()
+                          if az == result["azimuth_deg"] and sample[0]
+                          and elevation_tolerance_deg < abs(el - angle) <= local_radius]
+                if nearby:
+                    el, along = min(nearby, key=lambda point: abs(point[0] - angle))
+                    slope = (along - result["_range_error_m"]) / (el - angle)
+                    range_slope = slope if np.isfinite(slope) and slope != 0 else None
+                elif mode != "continuation":
+                    range_slope = None
+                history_point = dict(result, elevation_deg=corrected_elevation(result))
+            else:
+                range_slope = None
         result.pop("_range_error_m", None)
         result.pop("_cross_error_m", None)
-        result["frequency_hz"] = float(frequency_hz)
         result["search_mode"] = mode
         result["coarse_min_scaled_distance"] = coarse_min
         result["search_seconds"] = time.perf_counter() - started
@@ -592,7 +632,7 @@ def find_launch_solutions(
             )
         if result["target_reached"]:
             previous = result
-            history.append(result)
+            history.append(history_point)
             history = history[-2:]
         # A missing return is not evidence of cutoff. Keep the last successful
         # branch as a seed and search every requested frequency, including gaps.

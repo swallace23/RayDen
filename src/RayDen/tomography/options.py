@@ -14,6 +14,7 @@ class TomographyOptions:
     density_mode selects "parameterization" (fit density_func parameters) or
     "grid" (fit log10 density at each reconstruction-grid node).
     adaptive supplies CashKarpOptions for adaptive integration.
+    ray_batch_size caps the number of rays traced and differentiated together.
     """
     n_steps: int = 300
     t_max_ms: float = 5.0
@@ -41,3 +42,4 @@ class TomographyOptions:
     ray_dim: int = 3
     wfwc_mode: str = "O"
     adaptive: CashKarpOptions | None = None
+    ray_batch_size: int = 64

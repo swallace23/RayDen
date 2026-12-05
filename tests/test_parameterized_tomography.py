@@ -6,11 +6,13 @@ from unittest.mock import patch
 import jax
 import jax.numpy as jnp
 import numpy as np
+import optimistix as optx
 
 from RayDen.constants import c, e, eps0, me, R_E
 from RayDen.models.density import firic
 from RayDen.rt import grid, parameterization
 from RayDen.tomography import solve_tomography, TomographyOptions
+from RayDen.tomography._block_solver import BlockDescent, BlockLevenbergMarquardt
 from RayDen.tomography.parameterizations import make_parameterization
 
 
@@ -120,19 +122,55 @@ class ParameterizedTomographyTests(unittest.TestCase):
             density_mode="parameterization", background="NFNC", regularization_weight=0.,
             horizontal_scale_km=0.001, vertical_scale_km=0.001, max_steps=12,
             elevation_prior_sigma_deg=1e6, azimuth_prior_sigma_deg=1e6,
+            ray_batch_size=2,
         )
+        logs = []
         with patch("RayDen.tomography.forward.at.make_tracer", return_value=trace):
             result = solve_tomography(
                 self.geometry, frequencies, [0.001] * 3,
                 expected_elevations, expected_azimuths, [8.],
                 initial_elevations=expected_elevations + 2.,
                 initial_azimuths=expected_azimuths - 1.,
-                density_func=linear_density, options=options,
+                density_func=linear_density, options=options, logger=logs.append,
             )
         np.testing.assert_allclose(result.data["parameters"], [10.], atol=1e-6)
         np.testing.assert_allclose(result.data["elevation_deg"], expected_elevations, atol=1e-6)
         np.testing.assert_allclose(result.data["azimuth_deg"], expected_azimuths, atol=1e-6)
         np.testing.assert_allclose(result.data["receiver_miss_m"], 0., atol=1e-6)
+        self.assertEqual(result.data["optimizer_linear_solver"], "block_qr")
+        self.assertEqual(len(result.data["optimizer_step_wall_seconds"]), result.optimizer.stats["num_steps"])
+        self.assertTrue(any("accepted=True" in line for line in logs))
+
+    def test_block_lm_matches_dense_qr_with_density_and_angle_priors(self):
+        rng = np.random.default_rng(33)
+        ray_count, medium_size = 7, 3
+        medium_columns = rng.normal(size=(ray_count, 3, medium_size))
+        angle_columns = rng.normal(size=(ray_count, 3, 2))
+        receiver_offset = rng.normal(size=(ray_count, 3))
+        medium_prior = rng.normal(size=medium_size)
+        angle_prior = rng.normal(size=(ray_count, 2))
+
+        def residual(y, _):
+            medium = y[:medium_size]
+            angles = y[medium_size:].reshape(2, ray_count).T
+            receiver = (receiver_offset + medium_columns @ medium
+                        + jnp.einsum("nij,nj->ni", angle_columns, angles))
+            return jnp.concatenate((receiver.ravel(), medium - medium_prior,
+                                    ((angles - angle_prior) / jnp.array([2., 5.])).T.ravel()))
+
+        y0 = jnp.zeros(medium_size + 2 * ray_count)
+        tolerance = dict(rtol=1e-8, atol=1e-8)
+        dense = optx.LevenbergMarquardt(**tolerance)
+        block = BlockLevenbergMarquardt(
+            **tolerance, descent=BlockDescent(medium_size), verbose=lambda **_: None,
+        )
+        # A capped first update exercises nonzero LM damping. The converged
+        # update also checks the behavior after the trust region changes it.
+        for max_steps in (2, 20):
+            expected = optx.least_squares(residual, dense, y0, max_steps=max_steps, throw=False)
+            actual = optx.least_squares(residual, block, y0, max_steps=max_steps, throw=False)
+            self.assertEqual(actual.result, expected.result)
+            np.testing.assert_allclose(actual.value, expected.value, rtol=1e-10, atol=1e-11)
 
     def test_parameterized_breit_tuve_evaluates_the_supplied_function(self):
         # One density parameter per height, smoothly evaluated through a custom

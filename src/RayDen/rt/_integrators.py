@@ -44,6 +44,8 @@ class _MagnetoionicMode:
     def init(self, terms, t0, t1, y0, args):
         mode = jnp.asarray(args[2][3] == "X")
         base = super().init(terms, t0, t1, y0, (*args, mode))
+        if self.history_size == 0:
+            return base, mode, jnp.array(False), None, None, None, jnp.array(0), None
         times = jnp.full(self.history_size, jnp.inf).at[0].set(t0)
         modes = jnp.full(self.history_size, mode)
         empty = jnp.full(self.history_size, jnp.inf)
@@ -62,6 +64,9 @@ class _MagnetoionicMode:
             new_bqh = _uses_booker_quartic(*y1, w, funcs, parameters)
             changed = changed | (old_bqh != new_bqh)
         mode = mode ^ mode_changed
+        if self.history_size == 0:
+            state = base, mode, changed, None, None, None, warnings + warning, None
+            return y1, error, dense, state, result
         index = index + 1
         times = times.at[index].set(jnp.where(mode_changed, crossing_time, t1))
         modes = modes.at[index].set(mode)
@@ -264,6 +269,8 @@ def _AHWFWC_tracer_jit(
 
         integration_steps=None,
 
+        fixed_step_s=None,
+
         track_polarization=True,
         mode_switching=True,
         adaptive=None,
@@ -331,10 +338,15 @@ def _AHWFWC_tracer_jit(
 
     term = ODETerm(vector_field)
 
+    # Endpoint-only traces without a receiver event need the active mode and
+    # warning count, but never look up the mode at an earlier time.
+    record_mode_history = (save_trajectory or use_event or track_polarization
+                           or fixed_solver_factory is not None)
     if adaptive is None:
         if fixed_solver_factory is None:
             solver = _ModeSwitchingTsit5(
-                history_size=N_steps + 2, mode_switching=mode_switching,
+                history_size=N_steps + 2 if record_mode_history else 0,
+                mode_switching=mode_switching,
                 switch_hamiltonians=H_func is AHH,
             )
         else:
@@ -344,7 +356,8 @@ def _AHWFWC_tracer_jit(
     else:
         max_steps = adaptive.max_steps
         solver = _ModeSwitchingCashKarp(
-            history_size=max_steps + 1, mode_switching=mode_switching,
+            history_size=max_steps + 1 if record_mode_history else 0,
+            mode_switching=mode_switching,
             switch_hamiltonians=H_func is AHH,
         )
         controller = FontellController(adaptive)
@@ -402,6 +415,8 @@ def _AHWFWC_tracer_jit(
 
     dt0 = (T / (N_steps if integration_steps is None else integration_steps)
            if adaptive is None else None)
+    if adaptive is None and fixed_step_s is not None:
+        dt0 = fixed_step_s
 
     if use_event:
 
@@ -421,6 +436,17 @@ def _AHWFWC_tracer_jit(
                       args=(w,funcs,func_args),adjoint=ForwardMode())
 
     _, final_mode, _, _, times, modes, warnings, switches = sol.solver_state
+    if not record_mode_history:
+        sol.stats.update(
+            mode_is_x=jnp.broadcast_to(final_mode, sol.ts.shape),
+            final_mode_is_x=final_mode,
+            mode_warning_count=warnings,
+            mode_warning_times=jnp.empty(0, dtype=sol.ts.dtype),
+            mode_switch_times=jnp.empty(0, dtype=sol.ts.dtype),
+        )
+        if mode_switching:
+            _report_mode_warnings(warnings)
+        return sol
     if use_event and receiver_altitude is not None:
         # A receiver root can terminate the ray before the last step endpoint.
         endpoint = jnp.max(jnp.where(jnp.isfinite(sol.ts), sol.ts, -jnp.inf))
@@ -468,6 +494,7 @@ def _AHNFNC_tracer_jit(
     initial_wavevector=None,
     receiver_altitude=None,
     integration_steps=None,
+    fixed_step_s=None,
     save_trajectory=True,
     adaptive=None,
 ):
@@ -500,6 +527,8 @@ def _AHNFNC_tracer_jit(
         controller = ConstantStepSize()
         max_steps = 100_000
         dt0 = T / (N_steps if integration_steps is None else integration_steps)
+        if fixed_step_s is not None:
+            dt0 = fixed_step_s
     else:
         solver = CashKarp()
         controller = FontellController(adaptive)

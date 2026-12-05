@@ -42,6 +42,8 @@ def benchmark_parser(description, experiment, *, vertical=True):
     parser.add_argument("--max-ray-trials", type=int, default=VERTICAL_ADAPTIVE.max_steps)
     parser.add_argument("--t-max-ms", type=float, default=8.)
     parser.add_argument("--max-steps", type=int, default=5, help="Optimizer iteration limit")
+    parser.add_argument("--ray-batch-size", type=int,
+                        help="Maximum rays traced together during inversion (default: 64)")
     if vertical:
         parser.add_argument("--generation-batch-size", type=int, default=32)
     job_id = os.environ.get("SLURM_ARRAY_JOB_ID") or os.environ.get("SLURM_JOB_ID") or "local"
@@ -56,6 +58,8 @@ def benchmark_args(parser):
         parser.error("shots and n-steps must be at least 2 and max-steps must be positive")
     if getattr(args, "generation_batch_size", 1) < 1:
         parser.error("generation-batch-size must be positive")
+    if args.ray_batch_size is not None and args.ray_batch_size < 1:
+        parser.error("ray-batch-size must be positive")
     if args.max_ray_trials < 1:
         parser.error("max-ray-trials must be positive")
     if not math.isfinite(args.t_max_ms) or args.t_max_ms <= 0:
@@ -100,6 +104,11 @@ def run_benchmark(args, truth, initial, frequency_range_mhz, *, generate,
     }
     if hasattr(args, "generation_batch_size"):
         report["generation_batch_size"] = args.generation_batch_size
+    fit_options = {"max_steps": args.max_steps}
+    ray_batch_size = getattr(args, "ray_batch_size", None)
+    if ray_batch_size is not None:
+        fit_options["ray_batch_size"] = ray_batch_size
+        report["ray_batch_size"] = ray_batch_size
     if metadata is not None:
         report.update(metadata)
     started = time.perf_counter()
@@ -141,7 +150,7 @@ def run_benchmark(args, truth, initial, frequency_range_mhz, *, generate,
             raise ValueError(f"Only {report['ground_returns']}/{args.shots} frequencies returned")
 
         start_stage("inversion")
-        fit = fit_worker(observation_path, initial, max_steps=args.max_steps)
+        fit = fit_worker(observation_path, initial, **fit_options)
         timings["inversion_including_setup_and_diagnostics"] = time.perf_counter() - stage_started
         if "initial_launch_search_wall_seconds" in fit:
             timings["initial_launch_search_including_compilation"] = fit["initial_launch_search_wall_seconds"]
@@ -157,6 +166,9 @@ def run_benchmark(args, truth, initial, frequency_range_mhz, *, generate,
 
         report["optimizer_status"] = fit["optimizer_result"]
         report["optimizer_iterations"] = len(step_times)
+        for key in ("ray_batch_size", "optimizer_linear_solver"):
+            if key in fit:
+                report[key] = fit[key]
         start_stage("save_fit")
         np.savez(fit_path, **fit)
         report.update(status="complete", stage="complete")
