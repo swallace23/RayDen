@@ -413,6 +413,19 @@ per-shot-count directory under its Slurm array job ID.
   Results go to `timings/oblique_chapman/`. Use `--array=0,4` for the 100-shot
   cases.
 
+### Vertical FIRIC F2 coverage experiment
+
+```bash
+sbatch scripts/benchmark_vertical_firic_f2.slurm
+```
+
+The array fits 100, 250, 500, 1,000, and 5,000 shots in each mode. It
+allocates roughly one quarter of the shots to 4.2–4.5 MHz in O mode or
+4.6–4.9 MHz in X mode, with the rest at 1–4 MHz. Synthetic rays use
+the ground-crossing event and must land within 1 cm of the transmitter.
+Vertical launch angles are fixed at 90° in the inversion. Results go to
+`timings/vertical_firic_f2/<array-job-id>/`.
+
 ### Oblique Chapman receiver-tolerance experiment
 
 To vary receiver tolerance at a fixed shot count, submit from the checkout.

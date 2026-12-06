@@ -1,6 +1,7 @@
 """Benchmark one shot count and launch mode of a vertical FIRIC inversion."""
 
 from functools import partial
+import numpy as np
 
 from RayDen.tomography.vertical import vertical_observations
 
@@ -28,14 +29,34 @@ TRUTH_SOURCE = {
     "daily_ap": 4,
 }
 
+# Leave a gap around the lower-layer cutoff in each launch mode.
+F2_BANDS_MHZ = {"O": (4.2, 4.5), "X": (4.6, 4.9)}
+
 
 def main():
-    args = benchmark_args(benchmark_parser(__doc__, "vertical_firic"))
+    parser = benchmark_parser(__doc__, "vertical_firic")
+    parser.add_argument("--include-f2-band", action="store_true")
+    parser.add_argument("--landing-tolerance-m", type=float)
+    args = benchmark_args(parser)
+    bands = [(1., 4.)]
+    frequencies = None
+    if args.include_f2_band:
+        bands.append(F2_BANDS_MHZ[args.mode])
+        if args.shots < 4:
+            parser.error("--include-f2-band requires at least four shots")
+        f2_shots = max(2, args.shots // 4)
+        frequencies = 1e6 * np.concatenate((
+            np.linspace(*bands[0], args.shots - f2_shots),
+            np.linspace(*bands[1], f2_shots),
+        ))
     run_benchmark(
-        args, TRUTH, INITIAL, (1., 4.),
+        args, TRUTH, INITIAL, (bands[0][0], bands[-1][1]),
         generate=partial(vertical_observations, "firic", TRUTH,
-                         batch_size=args.generation_batch_size),
-        metadata={"truth_source": TRUTH_SOURCE},
+                         batch_size=args.generation_batch_size,
+                         landing_tolerance_m=args.landing_tolerance_m),
+        metadata={"truth_source": TRUTH_SOURCE, "frequency_bands_mhz": bands,
+                  "launch_tolerance_m": args.landing_tolerance_m},
+        frequencies_hz=frequencies,
     )
 
 

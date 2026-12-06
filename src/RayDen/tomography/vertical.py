@@ -6,6 +6,7 @@ import json
 import jax
 import jax.numpy as jnp
 import numpy as np
+from diffrax import RESULTS
 
 from ..models.collisions import coll_3d_exp
 from ..models.density import chap, firic
@@ -48,7 +49,8 @@ def _profile(model, parameters):
 
 def vertical_observations(model, parameters, frequencies_hz, *,
                           n_steps=4000, t_max_ms=8., mode="O", dipole_scale=1.,
-                          batch_size=None, adaptive=VERTICAL_ADAPTIVE):
+                          batch_size=None, adaptive=VERTICAL_ADAPTIVE,
+                          landing_tolerance_m=None):
     """Generate first ground-return times at fixed 90-degree elevation."""
     density, _, parameters = _profile(model, parameters)
     frequencies = np.asarray(frequencies_hz, dtype=float)
@@ -59,6 +61,10 @@ def vertical_observations(model, parameters, frequencies_hz, *,
         raise ValueError("t_max_ms must be finite and positive")
     if mode not in ("O", "X"):
         raise ValueError("mode must be 'O' or 'X'")
+    if landing_tolerance_m is not None and (
+        not np.isfinite(landing_tolerance_m) or landing_tolerance_m <= 0
+    ):
+        raise ValueError("landing_tolerance_m must be finite and positive")
 
     trace = make_wfwc_tracer(
         parameterization(density, jnp.asarray(parameters)),
@@ -69,6 +75,11 @@ def vertical_observations(model, parameters, frequencies_hz, *,
 
     @jax.jit
     def return_time(frequency):
+        if landing_tolerance_m is not None:
+            ray = trace.landing(frequency, 10., 90., 0., t_max_ms * 1e-3, 0.)
+            miss = jnp.linalg.norm(ray.ys[0][0])
+            valid = (ray.result == RESULTS.event_occurred) & (miss <= landing_tolerance_m)
+            return jnp.where(valid, ray.ts[0], jnp.nan)
         ray = trace(frequency, h0=10., theta=90., phi=0., T=t_max_ms * 1e-3)
         altitude = ray.ys[0][:, 2]
         crossings = (altitude[:-1] > 0) & (altitude[1:] <= 0)
