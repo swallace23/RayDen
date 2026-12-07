@@ -426,6 +426,20 @@ the ground-crossing event and must land within 1 cm of the transmitter.
 Vertical launch angles are fixed at 90° in the inversion. Results go to
 `timings/vertical_firic_f2/<array-job-id>/`.
 
+### Oblique FIRIC F2 coverage experiment
+
+```bash
+sbatch scripts/benchmark_oblique_firic.slurm
+```
+
+This sweep uses the Chapman benchmark's Millstone Hill to Dartmouth geometry
+and the same FIRIC profile and shot counts as the vertical F2 sweep. For each
+mode, about a quarter of the shots sample the upper return band
+(4.45–4.70 MHz for O and 4.65–4.90 MHz for X). The other shots cover 1–4 MHz.
+The synthetic landing tolerance is 1 cm and the initial-angle search tolerance
+is 10 m. The inversion fits nine shared FIRIC parameters and two launch angles
+per ray. Results go to `timings/oblique_firic/<array-job-id>/`.
+
 ### Oblique Chapman receiver-tolerance experiment
 
 To vary receiver tolerance at a fixed shot count, submit from the checkout.

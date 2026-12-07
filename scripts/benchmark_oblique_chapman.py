@@ -10,7 +10,6 @@ import jax
 import numpy as np
 
 from RayDen.coordinates import receiver_position
-from RayDen.models.density import chap
 from RayDen.rt import CashKarpOptions, find_launch_solutions, make_wfwc_tracer, parameterization
 from RayDen.tomography import TomographyOptions, solve_tomography
 from RayDen.tomography.vertical import PROFILES, VERTICAL_ADAPTIVE, _backgrounds
@@ -29,12 +28,13 @@ RAY_FIELDS = ("frequency_hz", "arrival_time_s", "elevation_deg", "azimuth_deg", 
 
 def search_launch_angles(parameters, frequencies_hz, geometry, *, n_steps,
                          t_max_ms, mode, dipole_scale, adaptive,
-                         target_tolerance_m=TARGET_TOLERANCE_M, reuse_range_slope=False):
+                         target_tolerance_m=TARGET_TOLERANCE_M, reuse_range_slope=False,
+                         model="chapman"):
     receiver = receiver_position(
         geometry["tx_lon"], geometry["tx_lat"], geometry["rx_lon"], geometry["rx_lat"],
     )
     tracer = make_wfwc_tracer(
-        parameterization(chap, np.asarray(parameters)), *_backgrounds(dipole_scale),
+        parameterization(PROFILES[model][0], np.asarray(parameters)), *_backgrounds(dipole_scale),
         N_steps=n_steps, use_event=False, mode=mode, track_polarization=False,
         adaptive=adaptive,
     )
@@ -52,14 +52,14 @@ def search_launch_angles(parameters, frequencies_hz, geometry, *, n_steps,
 
 
 def oblique_observations(frequencies_hz, *, n_steps, t_max_ms, mode, dipole_scale, adaptive,
-                         target_tolerance_m=TARGET_TOLERANCE_M):
+                         target_tolerance_m=TARGET_TOLERANCE_M, model="chapman", truth=TRUTH):
     observations = search_launch_angles(
-        TRUTH, frequencies_hz, GEOMETRY, n_steps=n_steps, t_max_ms=t_max_ms,
+        truth, frequencies_hz, GEOMETRY, n_steps=n_steps, t_max_ms=t_max_ms, model=model,
         mode=mode, dipole_scale=dipole_scale, adaptive=adaptive,
         target_tolerance_m=target_tolerance_m,
     )
     return dict(
-        **observations, **GEOMETRY, model="chapman", n_steps=n_steps, t_max_ms=t_max_ms,
+        **observations, **GEOMETRY, model=model, n_steps=n_steps, t_max_ms=t_max_ms,
         mode=mode, dipole_scale=dipole_scale, adaptive_options=json.dumps(asdict(adaptive)),
     )
 
@@ -77,6 +77,7 @@ def fit_oblique_observations(observation_file, initial_parameters, *, max_steps,
                              initial_launch_tolerance_m=TARGET_TOLERANCE_M,
                              ray_batch_size=TomographyOptions.ray_batch_size):
     with np.load(observation_file, allow_pickle=False) as observations:
+        model = observations["model"].item() if "model" in observations else "chapman"
         geometry = {key: float(observations[key].item()) for key in GEOMETRY}
         frequencies = observations["frequency_hz"]
         times = observations["arrival_time_s"]
@@ -91,12 +92,12 @@ def fit_oblique_observations(observation_file, initial_parameters, *, max_steps,
         initial_azimuths = observations.get("initial_azimuth_deg")
     adaptive = CashKarpOptions(**json.loads(adaptive_options))
     if initial_elevations is None or initial_azimuths is None:
-        print("Searching for launch angles in the initial Chapman profile")
+        print(f"Searching for launch angles in the initial {model} profile")
         started = time.perf_counter()
         initial = search_launch_angles(
             initial_parameters, frequencies, geometry, n_steps=n_steps, t_max_ms=t_max_ms,
             mode=mode, dipole_scale=dipole_scale, adaptive=adaptive, reuse_range_slope=True,
-            target_tolerance_m=initial_launch_tolerance_m,
+            target_tolerance_m=initial_launch_tolerance_m, model=model,
         )
         launch_search_seconds = time.perf_counter() - started
         require_launch_grid(initial, frequencies, "initial")
@@ -105,7 +106,7 @@ def fit_oblique_observations(observation_file, initial_parameters, *, max_steps,
     else:
         launch_search_seconds = 0.
 
-    # The solver samples its output density on these axes and traces using chap directly.
+    # The solver samples its output density on these axes and traces the fitted profile directly.
     geometry.update(
         lon=sorted([geometry["tx_lon"], geometry["rx_lon"]]),
         lat=sorted([geometry["tx_lat"], geometry["rx_lat"]]),
@@ -118,14 +119,15 @@ def fit_oblique_observations(observation_file, initial_parameters, *, max_steps,
         ray_batch_size=ray_batch_size,
     )
     magnetic, collision = _backgrounds(dipole_scale)
+    density_func, parameter_names = PROFILES[model]
     result = solve_tomography(
         geometry, frequencies, times, truth_elevations, truth_azimuths, initial_parameters,
         initial_elevations=initial_elevations, initial_azimuths=initial_azimuths,
-        options=options, density_func=chap, parameter_names=PROFILES["chapman"][1],
+        options=options, density_func=density_func, parameter_names=parameter_names,
         magnetic=magnetic, collision=collision, logger=print,
     )
     return dict(
-        model="chapman", mode=mode, dipole_scale=dipole_scale, adaptive_options=adaptive_options,
+        model=model, mode=mode, dipole_scale=dipole_scale, adaptive_options=adaptive_options,
         initial_launch_search_wall_seconds=launch_search_seconds, **result.data,
     )
 

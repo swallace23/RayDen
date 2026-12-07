@@ -33,6 +33,15 @@ TRUTH_SOURCE = {
 F2_BANDS_MHZ = {"O": (4.2, 4.5), "X": (4.6, 4.9)}
 
 
+def firic_frequency_grid(shots, lower_band, f2_band):
+    """Allocate roughly a quarter of the shots to the F2 band."""
+    f2_shots = max(2, shots // 4)
+    return 1e6 * np.concatenate((
+        np.linspace(*lower_band, shots - f2_shots),
+        np.linspace(*f2_band, f2_shots),
+    ))
+
+
 def main():
     parser = benchmark_parser(__doc__, "vertical_firic")
     parser.add_argument("--include-f2-band", action="store_true")
@@ -44,11 +53,7 @@ def main():
         bands.append(F2_BANDS_MHZ[args.mode])
         if args.shots < 4:
             parser.error("--include-f2-band requires at least four shots")
-        f2_shots = max(2, args.shots // 4)
-        frequencies = 1e6 * np.concatenate((
-            np.linspace(*bands[0], args.shots - f2_shots),
-            np.linspace(*bands[1], f2_shots),
-        ))
+        frequencies = firic_frequency_grid(args.shots, *bands)
     run_benchmark(
         args, TRUTH, INITIAL, (bands[0][0], bands[-1][1]),
         generate=partial(vertical_observations, "firic", TRUTH,
