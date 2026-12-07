@@ -1,0 +1,99 @@
+{
+  "status": "complete",
+  "stage": "complete",
+  "initial_mode": "X",
+  "requested_shots": 100,
+  "frequency_range_mhz": [
+    1.0,
+    4.9
+  ],
+  "truth_parameters": [
+    8.077199734858596,
+    15.767242360637555,
+    17.99025991382638,
+    110.0,
+    144.8391460284628,
+    209.54041722417946,
+    18.0,
+    36.2097865071157,
+    49.77020861208973
+  ],
+  "initial_parameters": [
+    8.036813736184303,
+    15.688406148834368,
+    17.90030861425725,
+    109.78,
+    144.5494677364059,
+    209.1213363897311,
+    18.044999999999998,
+    36.30031097338349,
+    49.89463413361995
+  ],
+  "dipole_scale": 0.25,
+  "saved_samples": 4000,
+  "integrator": "adaptive Cash\u2013Karp",
+  "adaptive_options": {
+    "position_atol": 1e-08,
+    "position_rtol": 1e-08,
+    "wavevector_atol": 1e-08,
+    "wavevector_rtol": 1e-08,
+    "initial_step": 1e-07,
+    "max_step": 1e-06,
+    "max_steps": 12000
+  },
+  "trace_duration_ms": 8.0,
+  "optimizer_iteration_limit": 25,
+  "jax_version": "0.11.0",
+  "timings_seconds": {
+    "observation_generation_including_compilation": 1479.3861732379883,
+    "inversion_including_setup_and_diagnostics": 969.8543568190071,
+    "initial_launch_search_including_compilation": 862.8217189859715,
+    "optimizer_including_compilation": 94.03269367100438,
+    "optimizer_steps": [
+      67.11691613099538,
+      6.738025405036751,
+      6.728472598013468,
+      6.724101679981686,
+      6.721362638985738
+    ],
+    "first_optimizer_step_including_compilation": 67.11691613099538,
+    "mean_optimizer_step_after_first": 6.727990580504411,
+    "mean_optimizer_step_after_first_per_shot": 0.06727990580504412,
+    "total": 2449.3090337030008
+  },
+  "truth_source": {
+    "model": "PyIRI FIRIC estimate",
+    "time_utc": "2020-06-18T17:00:00Z",
+    "latitude_deg": 42.62,
+    "longitude_deg": -71.49,
+    "f107_obs_sfu": 67.9,
+    "daily_ap": 4
+  },
+  "geometry_deg": {
+    "tx_lon": -71.49,
+    "tx_lat": 42.62,
+    "rx_lon": -72.29,
+    "rx_lat": 43.7
+  },
+  "launch_alt_m": 10.0,
+  "frequency_bands_mhz": [
+    [
+      1.0,
+      4.0
+    ],
+    [
+      4.65,
+      4.9
+    ]
+  ],
+  "launch_tolerance_m": 0.01,
+  "initial_launch_tolerance_m": 10.0,
+  "backend": "gpu",
+  "device": "NVIDIA L40S",
+  "stage_started_unix_seconds": 1796628460.4064076,
+  "ground_returns": 100,
+  "optimizer_status": "optimistix._solution.RESULTS<>",
+  "optimizer_iterations": 5,
+  "ray_batch_size": 64,
+  "optimizer_linear_solver": "block_qr"
+}
